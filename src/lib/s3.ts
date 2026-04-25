@@ -55,7 +55,7 @@ export const s3 = {
       config: toConfig(conn),
       bucket,
       prefix: prefix ?? null,
-      continuation_token: continuationToken ?? null,
+      continuationToken: continuationToken ?? null,
     }),
 
   uploadObject: (
@@ -68,11 +68,17 @@ export const s3 = {
       config: toConfig(conn),
       bucket,
       key,
-      file_path: filePath,
+      filePath,
     }),
 
   deleteObject: (conn: Connection, bucket: string, key: string) =>
     invoke<void>("delete_object", { config: toConfig(conn), bucket, key }),
+
+  createBucket: (conn: Connection, name: string) =>
+    invoke<void>("create_bucket", { config: toConfig(conn), name }),
+
+  createFolder: (conn: Connection, bucket: string, key: string) =>
+    invoke<void>("create_folder", { config: toConfig(conn), bucket, key }),
 
   getPresignedUrl: (
     conn: Connection,
@@ -84,6 +90,6 @@ export const s3 = {
       config: toConfig(conn),
       bucket,
       key,
-      expires_in_seconds: expiresInSeconds,
+      expiresInSeconds,
     }),
 };

@@ -1,14 +1,72 @@
-import React from "react";
+import React, { useState } from "react";
 import { Icon } from "../ui/Icon";
 import { GlassButton } from "../ui/GlassButton";
 import { useStore } from "@/store";
+import { s3 } from "@/lib/s3";
 import { getFileType } from "@/lib/constants";
+import { open } from "@tauri-apps/plugin-shell";
 import type { FileItem } from "@/types";
 
 export function PreviewPanel() {
-  const { previewFile, setPreviewFile, addToast } = useStore();
+  const {
+    previewFile,
+    setPreviewFile,
+    deleteFile,
+    addToast,
+    selectedConnectionId,
+    selectedBucketId,
+    connections,
+  } = useStore();
+
+  const [actionLoading, setActionLoading] = useState<"download" | "copyUrl" | "delete" | null>(
+    null
+  );
 
   if (!previewFile) return null;
+
+  const conn = connections.find((c) => c.id === selectedConnectionId);
+  const s3Key = previewFile.s3Key ?? previewFile.name;
+
+  async function handleDownload() {
+    if (!conn || !selectedBucketId) return;
+    setActionLoading("download");
+    try {
+      const url = await s3.getPresignedUrl(conn, selectedBucketId, s3Key, 3600);
+      await open(url);
+      addToast(`Downloading ${previewFile!.name}`);
+    } catch (err) {
+      addToast(`Download failed: ${String(err)}`, "error");
+    } finally {
+      setActionLoading(null);
+    }
+  }
+
+  async function handleCopyUrl() {
+    if (!conn || !selectedBucketId) return;
+    setActionLoading("copyUrl");
+    try {
+      const url = await s3.getPresignedUrl(conn, selectedBucketId, s3Key, 3600);
+      await navigator.clipboard.writeText(url);
+      addToast("Presigned URL copied");
+    } catch {
+      await navigator.clipboard.writeText(`s3://${selectedBucketId}/${s3Key}`);
+      addToast("S3 path copied");
+    } finally {
+      setActionLoading(null);
+    }
+  }
+
+  async function handleDelete() {
+    if (!s3Key) return;
+    setActionLoading("delete");
+    try {
+      await deleteFile(s3Key);
+      addToast(`Deleted ${previewFile!.name}`, "error");
+    } catch (err) {
+      addToast(`Delete failed: ${String(err)}`, "error");
+      setActionLoading(null);
+    }
+  }
 
   return (
     <div
@@ -65,7 +123,7 @@ export function PreviewPanel() {
         </button>
       </div>
 
-      {/* Preview area */}
+      {/* Content */}
       <div
         style={{
           flex: 1,
@@ -91,40 +149,58 @@ export function PreviewPanel() {
         >
           <MetaRow label="Name" value={previewFile.name} />
           <MetaRow label="Size" value={previewFile.size} mono />
-          <MetaRow label="Modified" value={previewFile.modified || "Unknown"} mono />
-          <MetaRow label="Extension" value={previewFile.ext.toUpperCase() || "—"} mono />
-          <MetaRow label="ETag" value={`"${Math.random().toString(36).slice(2, 10)}..."`} mono />
+          <MetaRow label="Modified" value={previewFile.modified || "—"} mono />
+          <MetaRow
+            label="Extension"
+            value={previewFile.ext ? previewFile.ext.toUpperCase() : "—"}
+            mono
+          />
+          {previewFile.etag && (
+            <MetaRow label="ETag" value={previewFile.etag} mono />
+          )}
+          <MetaRow label="Key" value={s3Key} mono />
         </div>
 
         {/* Actions */}
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <GlassButton
             accent
-            onClick={() => addToast(`Downloading ${previewFile.name}`)}
+            onClick={handleDownload}
+            disabled={actionLoading !== null || !conn}
             style={{ width: "100%" }}
           >
-            <Icon name="download" size={14} color="#fff" />
+            {actionLoading === "download" ? (
+              <Spinner />
+            ) : (
+              <Icon name="download" size={14} color="#fff" />
+            )}
             Download
           </GlassButton>
+
           <GlassButton
-            onClick={() => {
-              navigator.clipboard.writeText(`s3://bucket/${previewFile.name}`);
-              addToast("URL copied to clipboard");
-            }}
+            onClick={handleCopyUrl}
+            disabled={actionLoading !== null || !conn}
             style={{ width: "100%" }}
           >
-            <Icon name="link" size={13} />
-            Copy URL
+            {actionLoading === "copyUrl" ? (
+              <Spinner color="var(--t-mid)" />
+            ) : (
+              <Icon name="link" size={13} />
+            )}
+            Copy Presigned URL
           </GlassButton>
+
           <GlassButton
             danger
-            onClick={() => {
-              addToast(`Deleted ${previewFile.name}`, "error");
-              setPreviewFile(null);
-            }}
+            onClick={handleDelete}
+            disabled={actionLoading !== null}
             style={{ width: "100%" }}
           >
-            <Icon name="trash" size={13} />
+            {actionLoading === "delete" ? (
+              <Spinner color="var(--red)" />
+            ) : (
+              <Icon name="trash" size={13} />
+            )}
             Delete
           </GlassButton>
         </div>
@@ -133,9 +209,24 @@ export function PreviewPanel() {
   );
 }
 
+function Spinner({ color = "#fff" }: { color?: string }) {
+  return (
+    <div
+      style={{
+        width: 13,
+        height: 13,
+        border: "2px solid rgba(255,255,255,0.2)",
+        borderTop: `2px solid ${color}`,
+        borderRadius: "50%",
+        animation: "spin 0.8s linear infinite",
+        flexShrink: 0,
+      }}
+    />
+  );
+}
+
 function FilePreview({ file }: { file: FileItem }) {
   const ft = getFileType(file.ext);
-
   const isImage = ft.key === "image";
   const isText = ["text", "code", "json"].includes(ft.key);
 
@@ -169,7 +260,7 @@ function FilePreview({ file }: { file: FileItem }) {
         >
           <span style={{ fontSize: 48, lineHeight: 1 }}>{ft.icon}</span>
           <span style={{ fontSize: 11, color: "var(--t-lo)", fontFamily: "DM Mono" }}>
-            Image Preview
+            Image · Download to view
           </span>
         </div>
       ) : isText ? (
@@ -191,11 +282,18 @@ function FilePreview({ file }: { file: FileItem }) {
               whiteSpace: "pre-wrap",
             }}
           >
-            {`# ${file.name}\n\nThis is a preview of the file content.\nActual content would be loaded from S3.`}
+            {`# ${file.name}\n\nDownload to view content.`}
           </p>
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 10,
+          }}
+        >
           <div
             style={{
               width: 64,
@@ -212,7 +310,7 @@ function FilePreview({ file }: { file: FileItem }) {
             <span style={{ color: ft.color }}>{ft.icon}</span>
           </div>
           <span style={{ fontSize: 11, color: "var(--t-lo)", fontFamily: "DM Mono" }}>
-            {file.ext.toUpperCase()} file
+            {file.ext ? file.ext.toUpperCase() + " file" : "File"}
           </span>
         </div>
       )}
@@ -220,7 +318,15 @@ function FilePreview({ file }: { file: FileItem }) {
   );
 }
 
-function MetaRow({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
+function MetaRow({
+  label,
+  value,
+  mono = false,
+}: {
+  label: string;
+  value: string;
+  mono?: boolean;
+}) {
   return (
     <div>
       <span

@@ -90,6 +90,18 @@ interface AppState {
   setShowShortcuts: (v: boolean) => void;
   showTweaks: boolean;
   setShowTweaks: (v: boolean) => void;
+  showCreateBucket: boolean;
+  setShowCreateBucket: (v: boolean) => void;
+  showNewFolder: boolean;
+  setShowNewFolder: (v: boolean) => void;
+
+  // Drag-drop file paths staged before the upload modal mounts
+  pendingDropPaths: string[];
+  setPendingDropPaths: (paths: string[]) => void;
+
+  // S3 write actions
+  createBucket: (name: string) => Promise<void>;
+  createFolder: (name: string) => Promise<void>;
 
   // Tour
   tourActive: boolean;
@@ -375,6 +387,34 @@ export const useStore = create<AppState>()(
       setShowShortcuts: (showShortcuts) => set({ showShortcuts }),
       showTweaks: false,
       setShowTweaks: (showTweaks) => set({ showTweaks }),
+      showCreateBucket: false,
+      setShowCreateBucket: (showCreateBucket) => set({ showCreateBucket }),
+      showNewFolder: false,
+      setShowNewFolder: (showNewFolder) => set({ showNewFolder }),
+
+      pendingDropPaths: [],
+      setPendingDropPaths: (pendingDropPaths) => set({ pendingDropPaths }),
+
+      createBucket: async (name) => {
+        const s = get();
+        const conn = s.connections.find((c) => c.id === s.selectedConnectionId);
+        if (!conn || !s.selectedConnectionId) return;
+        await s3.createBucket(conn, name);
+        await get().loadBuckets(s.selectedConnectionId);
+        get().addToast(`Bucket "${name}" created`);
+      },
+
+      createFolder: async (name) => {
+        const s = get();
+        const { selectedConnectionId, selectedBucketId, path } = s;
+        if (!selectedConnectionId || !selectedBucketId) return;
+        const conn = s.connections.find((c) => c.id === selectedConnectionId);
+        if (!conn) return;
+        const key = path.length > 0 ? `${path.join("/")}/${name}` : name;
+        await s3.createFolder(conn, selectedBucketId, key);
+        await get().refreshFiles();
+        get().addToast(`Folder "${name}" created`);
+      },
 
       // Tour
       tourActive: false,

@@ -4,7 +4,7 @@ import { GlassButton } from "../ui/GlassButton";
 import { GlassInput } from "../ui/GlassInput";
 import { useStore } from "@/store";
 import type { User } from "@/types";
-import { MOCK_CONNECTIONS } from "@/lib/constants";
+import { PROVIDERS } from "@/lib/constants";
 
 type AccountTab = "profile" | "storage" | "security" | "api";
 
@@ -177,106 +177,103 @@ function ProfileTab({
 /* ─── Storage Tab ────────────────────────────────────────────────── */
 
 function StorageTab() {
-  const { user } = useStore();
-  const usedPct = (user.storageUsed / user.storageTotal) * 100;
+  const { connections, buckets } = useStore();
 
   return (
     <>
-      <Section title="Usage Overview">
-        <div
-          style={{
-            padding: "20px 24px",
-            background: "var(--glass-1)",
-            border: "1px solid var(--glass-border)",
-            borderRadius: 16,
-            marginBottom: 12,
-          }}
-        >
-          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
-            <span style={{ fontSize: 13, color: "var(--t-mid)", fontFamily: "Plus Jakarta Sans" }}>
-              Total storage used
-            </span>
-            <span style={{ fontSize: 13, fontFamily: "DM Mono", color: "var(--t-hi)", fontWeight: 500 }}>
-              {user.storageUsed} GB / {user.storageTotal} GB
-            </span>
-          </div>
-          <div
-            style={{
-              height: 6,
-              background: "var(--glass-2)",
-              borderRadius: 3,
-              overflow: "hidden",
-            }}
-          >
-            <div
-              style={{
-                height: "100%",
-                width: `${usedPct}%`,
-                background: "linear-gradient(90deg, var(--accent), oklch(65% 0.22 295))",
-                borderRadius: 3,
-                boxShadow: "var(--accent-glow)",
-              }}
-            />
-          </div>
-          <p style={{ fontSize: 11, color: "var(--t-lo)", marginTop: 8, fontFamily: "Plus Jakarta Sans" }}>
-            {(user.storageTotal - user.storageUsed).toFixed(1)} GB remaining
+      <Section title="Connections Overview">
+        {connections.length === 0 ? (
+          <p style={{ fontSize: 13, color: "var(--t-mid)", fontFamily: "Plus Jakarta Sans" }}>
+            No connections added yet. Add a connection to see storage info here.
           </p>
-        </div>
-
-        <div style={{ display: "grid", gap: 8 }}>
-          {MOCK_CONNECTIONS.map((conn) => {
-            const pct = Math.random() * 60 + 5;
-            return (
-              <div
-                key={conn.id}
-                style={{
-                  padding: "14px 18px",
-                  background: "var(--glass-1)",
-                  border: "1px solid var(--glass-border)",
-                  borderRadius: 12,
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 16,
-                }}
-              >
-                <div style={{ flex: 1 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
-                    <span style={{ fontSize: 13, color: "var(--t-hi)", fontFamily: "Plus Jakarta Sans", fontWeight: 500 }}>
-                      {conn.name}
-                    </span>
-                    <span style={{ fontSize: 12, color: "var(--t-mid)", fontFamily: "DM Mono" }}>
-                      {conn.size}
-                    </span>
-                  </div>
-                  <div style={{ height: 3, background: "var(--glass-2)", borderRadius: 2, overflow: "hidden" }}>
+        ) : (
+          <div style={{ display: "grid", gap: 8 }}>
+            {connections.map((conn) => {
+              const connBuckets = buckets[conn.id] ?? [];
+              const providerColor = PROVIDERS[conn.provider]?.color ?? "#888";
+              return (
+                <div
+                  key={conn.id}
+                  style={{
+                    padding: "14px 18px",
+                    background: "var(--glass-1)",
+                    border: "1px solid var(--glass-border)",
+                    borderRadius: 12,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 16,
+                  }}
+                >
+                  <div
+                    style={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: "50%",
+                      background:
+                        conn.status === "connected"
+                          ? "var(--green)"
+                          : conn.status === "error"
+                          ? "var(--red)"
+                          : "var(--t-lo)",
+                      flexShrink: 0,
+                    }}
+                  />
+                  <div style={{ flex: 1 }}>
                     <div
                       style={{
-                        height: "100%",
-                        width: `${pct}%`,
-                        background: PROVIDERS_COLORS[conn.provider],
-                        borderRadius: 2,
+                        display: "flex",
+                        justifyContent: "space-between",
+                        marginBottom: 6,
                       }}
-                    />
+                    >
+                      <span
+                        style={{
+                          fontSize: 13,
+                          color: "var(--t-hi)",
+                          fontFamily: "Plus Jakarta Sans",
+                          fontWeight: 500,
+                        }}
+                      >
+                        {conn.name}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: 12,
+                          color: "var(--t-mid)",
+                          fontFamily: "DM Mono",
+                        }}
+                      >
+                        {connBuckets.length} bucket{connBuckets.length !== 1 ? "s" : ""}
+                      </span>
+                    </div>
+                    <div
+                      style={{
+                        height: 3,
+                        background: "var(--glass-2)",
+                        borderRadius: 2,
+                        overflow: "hidden",
+                      }}
+                    >
+                      <div
+                        style={{
+                          height: "100%",
+                          width: conn.status === "connected" ? "100%" : "0%",
+                          background: providerColor,
+                          borderRadius: 2,
+                          transition: "width 600ms var(--ease)",
+                        }}
+                      />
+                    </div>
                   </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </Section>
     </>
   );
 }
-
-const PROVIDERS_COLORS: Record<string, string> = {
-  aws: "#FF9900",
-  r2: "#F48120",
-  b2: "#E33B27",
-  minio: "#C72C48",
-  do: "#0080FF",
-  wasabi: "#3DB843",
-  custom: "#8866FF",
-};
 
 /* ─── Security Tab ───────────────────────────────────────────────── */
 

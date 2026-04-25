@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Icon } from "../ui/Icon";
 import { ProviderBadge } from "../ui/ProviderBadge";
 import { useStore } from "@/store";
-import { MOCK_BUCKETS } from "@/lib/constants";
 
 interface Command {
   id: string;
@@ -25,6 +24,7 @@ export function CommandPalette() {
     setShowAddConnection,
     setScreen,
     connections,
+    buckets,
     selectBucket,
     setViewMode,
     addToast,
@@ -43,12 +43,12 @@ export function CommandPalette() {
       { id: "explorer", label: "Go to Explorer", category: "Navigate", icon: "layers", action: () => { setScreen("explorer"); close(); } },
     ];
 
-    // Add connection shortcuts
+    // Add bucket shortcuts for loaded connections
     for (const conn of connections) {
-      const buckets = MOCK_BUCKETS[conn.id] ?? [];
-      for (const bucket of buckets) {
+      const connBuckets = buckets[conn.id] ?? [];
+      for (const bucket of connBuckets) {
         base.push({
-          id: `bucket-${bucket.id}`,
+          id: `bucket-${conn.id}-${bucket.id}`,
           label: bucket.name,
           category: conn.name,
           icon: "bucket",

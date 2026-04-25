@@ -15,6 +15,8 @@ pub fn run() {
             commands::delete_object,
             commands::get_presigned_url,
             commands::test_connection,
+            commands::create_bucket,
+            commands::create_folder,
         ])
         .setup(|app| {
             #[cfg(debug_assertions)]

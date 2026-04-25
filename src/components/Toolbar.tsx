@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import { Icon } from "./ui/Icon";
 import { useStore } from "@/store";
 
@@ -16,6 +16,8 @@ export function Toolbar() {
     showTweaks,
     selectedConnectionId,
     selectedBucketId,
+    setShowCreateBucket,
+    setShowNewFolder,
     path,
     popPath,
     connections,
@@ -212,6 +214,24 @@ export function Toolbar() {
         </div>
       )}
 
+      {/* New Bucket button — visible when a connection is active */}
+      {screen === "explorer" && selectedConnectionId && (
+        <ToolbarAction
+          icon="bucket"
+          label="New Bucket"
+          onClick={() => setShowCreateBucket(true)}
+        />
+      )}
+
+      {/* New Folder button — visible when inside a bucket */}
+      {screen === "explorer" && selectedBucketId && (
+        <ToolbarAction
+          icon="folder"
+          label="New Folder"
+          onClick={() => setShowNewFolder(true)}
+        />
+      )}
+
       {/* Upload button */}
       {screen === "explorer" && (
         <button
@@ -290,5 +310,43 @@ export function Toolbar() {
         <Icon name="settings" size={13} />
       </button>
     </div>
+  );
+}
+
+function ToolbarAction({
+  icon,
+  label,
+  onClick,
+}: {
+  icon: Parameters<typeof Icon>[0]["name"];
+  label: string;
+  onClick: () => void;
+}) {
+  const [hov, setHov] = useState(false);
+  return (
+    <button
+      className="no-drag"
+      onClick={onClick}
+      onMouseEnter={() => setHov(true)}
+      onMouseLeave={() => setHov(false)}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 5,
+        padding: "6px 11px",
+        background: hov ? "var(--glass-2)" : "var(--glass-1)",
+        border: "1px solid var(--glass-border)",
+        borderRadius: 8,
+        cursor: "pointer",
+        color: hov ? "var(--t-hi)" : "var(--t-mid)",
+        fontSize: 12,
+        fontWeight: 600,
+        fontFamily: "Plus Jakarta Sans",
+        transition: "all 150ms var(--ease)",
+      }}
+    >
+      <Icon name={icon} size={13} color={hov ? "var(--accent)" : "var(--t-lo)"} />
+      {label}
+    </button>
   );
 }

@@ -1,4 +1,5 @@
 import React, { useEffect, useCallback } from "react";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { useStore } from "@/store";
 
 import { Onboarding } from "@/components/Onboarding";
@@ -18,6 +19,8 @@ import { PreviewPanel } from "@/components/modals/PreviewPanel";
 import { CommandPalette } from "@/components/modals/CommandPalette";
 import { TweaksPanel } from "@/components/modals/TweaksPanel";
 import { ShortcutsOverlay } from "@/components/modals/ShortcutsOverlay";
+import { CreateBucketModal } from "@/components/modals/CreateBucketModal";
+import { NewFolderModal } from "@/components/modals/NewFolderModal";
 
 export default function App() {
   const {
@@ -32,6 +35,10 @@ export default function App() {
     showShortcuts,
     setShowShortcuts,
     showTweaks,
+    showCreateBucket,
+    setShowCreateBucket,
+    showNewFolder,
+    setShowNewFolder,
     previewFile,
     setShowCommandPalette: openCmd,
     setShowUpload: openUpload,
@@ -90,6 +97,32 @@ export default function App() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [handleKeyDown]);
 
+  // Global native drag-drop: captures file paths when modal is not yet open.
+  // When the modal IS open, its own onDragDropEvent listener handles the drop.
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    getCurrentWebviewWindow()
+      .onDragDropEvent((event) => {
+        const p = event.payload;
+        if (p.type === "enter" || p.type === "over") {
+          useStore.getState().setDragOver(true);
+        } else if (p.type === "drop") {
+          useStore.getState().setDragOver(false);
+          if (!useStore.getState().showUpload) {
+            const paths = "paths" in p ? (p.paths as string[]) : [];
+            if (paths.length > 0) {
+              useStore.getState().setPendingDropPaths(paths);
+            }
+            useStore.getState().setShowUpload(true);
+          }
+        } else {
+          useStore.getState().setDragOver(false);
+        }
+      })
+      .then((fn) => { unlisten = fn; });
+    return () => { unlisten?.(); };
+  }, []);
+
   return (
     <div
       style={{
@@ -136,6 +169,8 @@ export default function App() {
       {/* Modals */}
       {showUpload && <UploadModal onClose={() => setShowUpload(false)} />}
       {showAddConnection && <AddConnectionModal onClose={() => setShowAddConnection(false)} />}
+      {showCreateBucket && <CreateBucketModal onClose={() => setShowCreateBucket(false)} />}
+      {showNewFolder && <NewFolderModal onClose={() => setShowNewFolder(false)} />}
       {showCommandPalette && <CommandPalette />}
       {showShortcuts && <ShortcutsOverlay />}
       {showTweaks && <TweaksPanel />}

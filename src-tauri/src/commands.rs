@@ -47,7 +47,12 @@ async fn build_client(config: &S3ConnectionConfig) -> anyhow::Result<Client> {
         .region(aws_config::Region::new(config.region.clone()));
 
     if let Some(endpoint) = &config.endpoint {
-        builder = builder.endpoint_url(endpoint);
+        let url = if endpoint.starts_with("http://") || endpoint.starts_with("https://") {
+            endpoint.clone()
+        } else {
+            format!("https://{endpoint}")
+        };
+        builder = builder.endpoint_url(url);
     }
 
     let sdk_config = builder.load().await;
@@ -172,6 +177,48 @@ pub async fn delete_object(
         .delete_object()
         .bucket(&bucket)
         .key(&key)
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn create_bucket(config: S3ConnectionConfig, name: String) -> Result<(), String> {
+    use aws_sdk_s3::types::{BucketLocationConstraint, CreateBucketConfiguration};
+
+    let client = build_client(&config).await.map_err(|e| e.to_string())?;
+    let mut req = client.create_bucket().bucket(&name);
+
+    // AWS S3 needs LocationConstraint for every region except us-east-1.
+    // Skip for S3-compatible services (they use a custom endpoint).
+    if config.endpoint.is_none() && config.region != "us-east-1" {
+        let constraint = BucketLocationConstraint::from(config.region.as_str());
+        let cfg = CreateBucketConfiguration::builder()
+            .location_constraint(constraint)
+            .build();
+        req = req.create_bucket_configuration(cfg);
+    }
+
+    req.send().await.map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn create_folder(
+    config: S3ConnectionConfig,
+    bucket: String,
+    key: String,
+) -> Result<(), String> {
+    let client = build_client(&config).await.map_err(|e| e.to_string())?;
+    // S3 "folders" are zero-byte objects whose key ends with a slash.
+    let folder_key = if key.ends_with('/') { key } else { format!("{key}/") };
+    client
+        .put_object()
+        .bucket(&bucket)
+        .key(&folder_key)
+        .content_length(0)
+        .body(aws_sdk_s3::primitives::ByteStream::from_static(b""))
         .send()
         .await
         .map_err(|e| e.to_string())?;
