@@ -1,0 +1,10 @@
+node_modules/
+dist/
+build/
+.cache/
+*.log
+
+# Tauri / Rust
+src-tauri/target/
+**/*.rs.bk
+Cargo.lock
