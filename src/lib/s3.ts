@@ -1,12 +1,19 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Connection } from "@/types";
 
-interface S3Config {
-  name: string;
-  access_key: string;
-  secret_key: string;
+/** What Rust needs to find a saved connection; its keys come from the keychain. */
+interface ConnectionRef {
+  id: string;
   region: string;
-  endpoint?: string | null;
+  endpoint: string | null;
+}
+
+/** A connection being set up, with keys typed into the form, not saved yet. */
+export interface ConnectionDraft {
+  region: string;
+  endpoint: string;
+  accessKey: string;
+  secretKey: string;
 }
 
 export interface BucketInfo {
@@ -28,22 +35,53 @@ export interface ListObjectsResult {
   continuation_token?: string;
 }
 
-function toConfig(conn: Connection): S3Config {
+function toRef(conn: Connection): ConnectionRef {
   return {
-    name: conn.name,
-    access_key: conn.accessKey,
-    secret_key: conn.secretKey,
+    id: conn.id,
     region: conn.region,
     endpoint: conn.endpoint || null,
   };
 }
 
+// Keys from older versions are moved from localStorage to the keychain at
+// startup. S3 calls wait for that, so they never run before the keys are
+// there. The promise never rejects.
+let credentialsReady: Promise<void> = Promise.resolve();
+
+export function holdS3CallsUntil(ready: Promise<void>) {
+  credentialsReady = ready;
+}
+
+async function call<T>(command: string, args: Record<string, unknown>): Promise<T> {
+  await credentialsReady;
+  return invoke<T>(command, args);
+}
+
+export const credentials = {
+  save: (connectionId: string, accessKey: string, secretKey: string) =>
+    invoke<void>("save_credentials", { connectionId, accessKey, secretKey }),
+
+  remove: (connectionId: string) =>
+    invoke<void>("delete_credentials", { connectionId }),
+
+  exists: (connectionId: string) =>
+    invoke<boolean>("has_credentials", { connectionId }),
+};
+
 export const s3 = {
-  testConnection: (conn: Connection) =>
-    invoke<boolean>("test_connection", { config: toConfig(conn) }),
+  /** Checks keys that are not saved yet; returns the buckets they can see. */
+  testConnection: (draft: ConnectionDraft) =>
+    invoke<BucketInfo[]>("test_connection", {
+      draft: {
+        region: draft.region,
+        endpoint: draft.endpoint || null,
+        access_key: draft.accessKey,
+        secret_key: draft.secretKey,
+      },
+    }),
 
   listBuckets: (conn: Connection) =>
-    invoke<BucketInfo[]>("list_buckets", { config: toConfig(conn) }),
+    call<BucketInfo[]>("list_buckets", { connection: toRef(conn) }),
 
   listObjects: (
     conn: Connection,
@@ -51,8 +89,8 @@ export const s3 = {
     prefix?: string,
     continuationToken?: string
   ) =>
-    invoke<ListObjectsResult>("list_objects", {
-      config: toConfig(conn),
+    call<ListObjectsResult>("list_objects", {
+      connection: toRef(conn),
       bucket,
       prefix: prefix ?? null,
       continuationToken: continuationToken ?? null,
@@ -64,21 +102,21 @@ export const s3 = {
     key: string,
     filePath: string
   ) =>
-    invoke<string>("upload_object", {
-      config: toConfig(conn),
+    call<string>("upload_object", {
+      connection: toRef(conn),
       bucket,
       key,
       filePath,
     }),
 
   deleteObject: (conn: Connection, bucket: string, key: string) =>
-    invoke<void>("delete_object", { config: toConfig(conn), bucket, key }),
+    call<void>("delete_object", { connection: toRef(conn), bucket, key }),
 
   createBucket: (conn: Connection, name: string) =>
-    invoke<void>("create_bucket", { config: toConfig(conn), name }),
+    call<void>("create_bucket", { connection: toRef(conn), name }),
 
   createFolder: (conn: Connection, bucket: string, key: string) =>
-    invoke<void>("create_folder", { config: toConfig(conn), bucket, key }),
+    call<void>("create_folder", { connection: toRef(conn), bucket, key }),
 
   getPresignedUrl: (
     conn: Connection,
@@ -86,8 +124,8 @@ export const s3 = {
     key: string,
     expiresInSeconds = 3600
   ) =>
-    invoke<string>("get_presigned_url", {
-      config: toConfig(conn),
+    call<string>("get_presigned_url", {
+      connection: toRef(conn),
       bucket,
       key,
       expiresInSeconds,

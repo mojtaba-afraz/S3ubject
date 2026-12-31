@@ -16,14 +16,16 @@ export interface Provider {
 
 export type ConnectionStatus = "connected" | "idle" | "error" | "connecting";
 
+/**
+ * A saved connection. Its keys are not here: they live in the system
+ * keychain, under the connection's id, and only the Rust side reads them.
+ */
 export interface Connection {
   id: string;
   name: string;
   provider: ProviderId;
   region: string;
   endpoint: string;
-  accessKey: string;
-  secretKey: string;
   status: ConnectionStatus;
   buckets: number;
   size: string;

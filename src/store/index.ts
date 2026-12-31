@@ -14,8 +14,11 @@ import type {
   User,
 } from "@/types";
 import { DEFAULT_USER } from "@/lib/constants";
-import { s3 } from "@/lib/s3";
+import { s3, credentials, holdS3CallsUntil } from "@/lib/s3";
 import { formatBytes, formatDate } from "@/lib/format";
+
+/** Keys that versions before S3UB-4 kept in localStorage, per connection id. */
+type LegacySecrets = Record<string, { accessKey: string; secretKey: string }>;
 
 interface AppState {
   // Onboarding
@@ -31,6 +34,9 @@ interface AppState {
   addConnection: (c: Connection) => void;
   removeConnection: (id: string) => void;
   updateConnectionStatus: (id: string, status: ConnectionStatus) => void;
+
+  // Old keys not yet moved to the keychain (persisted only until they are)
+  legacySecrets: LegacySecrets;
 
   // Buckets — keyed by connectionId, loaded on demand
   buckets: Record<string, Bucket[]>;
@@ -148,12 +154,20 @@ export const useStore = create<AppState>()(
       addConnection: (c) =>
         set((s) => ({ connections: [...s.connections, c] })),
       removeConnection: (id) => {
+        credentials.remove(id).catch((err) => {
+          get().addToast(
+            `Connection removed, but its keys could not be deleted from the keychain: ${String(err)}`,
+            "error"
+          );
+        });
         set((s) => {
           const { [id]: _b, ...restBuckets } = s.buckets;
           const { [id]: _bl, ...restLoading } = s.bucketsLoading;
+          const { [id]: _ls, ...restLegacy } = s.legacySecrets;
           const wasSelected = s.selectedConnectionId === id;
           return {
             connections: s.connections.filter((c) => c.id !== id),
+            legacySecrets: restLegacy,
             buckets: restBuckets,
             bucketsLoading: restLoading,
             selectedConnectionId: wasSelected ? null : s.selectedConnectionId,
@@ -168,6 +182,8 @@ export const useStore = create<AppState>()(
             c.id === id ? { ...c, status } : c
           ),
         })),
+
+      legacySecrets: {},
 
       // Buckets
       buckets: {},
@@ -463,15 +479,97 @@ export const useStore = create<AppState>()(
     }),
     {
       name: "s3ubject-storage",
+      // 1: keys moved out of localStorage into the system keychain (S3UB-4).
+      // The keys are pulled out of stored connections in `merge`, which runs
+      // on every load whatever the stored version; `migrate` only has to
+      // exist so that version-0 state is kept rather than dropped.
+      version: 1,
+      migrate: (persisted) => persisted as AppState,
+      merge: (persisted, current) => {
+        const state = (persisted ?? {}) as Partial<AppState> & { connections?: unknown };
+        const { connections, secrets } = splitSecrets(state.connections ?? current.connections);
+        return {
+          ...current,
+          ...state,
+          connections,
+          legacySecrets: { ...(state.legacySecrets ?? {}), ...secrets },
+        };
+      },
       partialize: (state) => ({
         onboarded: state.onboarded,
         accentColor: state.accentColor,
         viewMode: state.viewMode,
-        connections: state.connections,
+        // Strip keys even if one slipped into a connection object.
+        connections: splitSecrets(state.connections).connections,
+        legacySecrets: state.legacySecrets,
         user: state.user,
         selectedConnectionId: state.selectedConnectionId,
         selectedBucketId: state.selectedBucketId,
       }),
+      // Hydration from localStorage runs while `create` is still running, so
+      // `useStore` is not assigned yet: start the move on the next microtask,
+      // but hold S3 calls right away so none runs before the keys are moved.
+      onRehydrateStorage: () => () => {
+        holdS3CallsUntil(Promise.resolve().then(moveLegacySecretsToKeychain));
+      },
     }
   )
 );
+
+/** Separates any accessKey/secretKey fields from stored connection objects. */
+function splitSecrets(stored: unknown): { connections: Connection[]; secrets: LegacySecrets } {
+  const secrets: LegacySecrets = {};
+  if (!Array.isArray(stored)) return { connections: [], secrets };
+  const connections = stored.map((raw) => {
+    const { accessKey, secretKey, ...conn } = raw as Connection & {
+      accessKey?: unknown;
+      secretKey?: unknown;
+    };
+    if (typeof accessKey === "string" && typeof secretKey === "string" && accessKey && secretKey) {
+      secrets[conn.id] = { accessKey, secretKey };
+    }
+    return conn;
+  });
+  return { connections, secrets };
+}
+
+/**
+ * Moves keys kept by older versions into the keychain. A key is dropped
+ * from localStorage only once the keychain has it, so a failure loses
+ * nothing: it is retried at the next start. Never rejects.
+ */
+async function moveLegacySecretsToKeychain(): Promise<void> {
+  const pending = Object.entries(useStore.getState().legacySecrets);
+  if (pending.length === 0) return;
+
+  const known = new Set(useStore.getState().connections.map((c) => c.id));
+  const done: string[] = [];
+  let firstError: unknown = null;
+
+  for (const [id, keys] of pending) {
+    if (!known.has(id)) {
+      done.push(id);
+      continue;
+    }
+    try {
+      await credentials.save(id, keys.accessKey, keys.secretKey);
+      done.push(id);
+    } catch (err) {
+      firstError ??= err;
+    }
+  }
+
+  useStore.setState((s) => {
+    const rest = { ...s.legacySecrets };
+    for (const id of done) delete rest[id];
+    return { legacySecrets: rest };
+  });
+
+  if (firstError !== null) {
+    useStore.getState().addToast(
+      `Could not move saved keys to the system keychain: ${String(firstError)}. ` +
+        "They stay where they were and the move is tried again at the next start.",
+      "error"
+    );
+  }
+}

@@ -6,7 +6,7 @@ import { ProviderBadge } from "../ui/ProviderBadge";
 import { Icon } from "../ui/Icon";
 import { useStore } from "@/store";
 import { PROVIDERS } from "@/lib/constants";
-import { s3 } from "@/lib/s3";
+import { s3, credentials } from "@/lib/s3";
 import type { ProviderId, Connection } from "@/types";
 
 interface AddConnectionModalProps {
@@ -54,16 +54,21 @@ export function AddConnectionModal({ onClose }: AddConnectionModalProps) {
       provider,
       region: form.region.trim() || "us-east-1",
       endpoint: form.endpoint.trim(),
-      accessKey: form.accessKey.trim(),
-      secretKey: form.secretKey.trim(),
       status: "connecting",
       buckets: 0,
       size: "—",
     };
 
     try {
-      // Verify credentials and list buckets in one shot
-      const bucketInfos = await s3.listBuckets(conn);
+      // Verify the keys and list buckets in one shot, then keep the keys in
+      // the system keychain only; they never enter the store.
+      const bucketInfos = await s3.testConnection({
+        region: conn.region,
+        endpoint: conn.endpoint,
+        accessKey: form.accessKey.trim(),
+        secretKey: form.secretKey.trim(),
+      });
+      await credentials.save(connId, form.accessKey.trim(), form.secretKey.trim());
 
       const buckets = bucketInfos.map((b) => ({
         id: b.name,

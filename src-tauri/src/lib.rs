@@ -1,4 +1,5 @@
 mod commands;
+mod credentials;
 
 use tauri::Manager;
 
@@ -17,6 +18,9 @@ pub fn run() {
             commands::test_connection,
             commands::create_bucket,
             commands::create_folder,
+            credentials::save_credentials,
+            credentials::delete_credentials,
+            credentials::has_credentials,
         ])
         .setup(|app| {
             #[cfg(debug_assertions)]

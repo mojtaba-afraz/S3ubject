@@ -5,6 +5,7 @@ import { ProviderBadge } from "./ui/ProviderBadge";
 import { Icon } from "./ui/Icon";
 import { useStore } from "@/store";
 import { PROVIDERS } from "@/lib/constants";
+import { s3, credentials } from "@/lib/s3";
 import type { ProviderId, Connection } from "@/types";
 
 type OnboardPhase = "welcome" | "setup" | "success";
@@ -21,6 +22,7 @@ export function Onboarding() {
     endpoint: "",
   });
   const [connecting, setConnecting] = useState(false);
+  const [error, setError] = useState("");
   const [mounted, setMounted] = useState(false);
 
   const { setOnboarded, addConnection, startTour } = useStore();
@@ -32,25 +34,41 @@ export function Onboarding() {
 
   const needsEndpoint = ["minio", "r2", "custom", "do", "wasabi"].includes(provider);
 
-  function handleConnect() {
+  async function handleConnect() {
+    const accessKey = form.accessKey.trim();
+    const secretKey = form.secretKey.trim();
+    if (!accessKey || !secretKey) {
+      setError("Access key and secret key are required.");
+      return;
+    }
+    setError("");
     setConnecting(true);
-    setTimeout(() => {
+
+    const id = `c_${Date.now()}`;
+    const region = form.region.trim() || "us-east-1";
+    const endpoint = form.endpoint.trim();
+    try {
+      // Check the keys before saving, then keep them in the system keychain
+      // only; they never enter the store.
+      const buckets = await s3.testConnection({ region, endpoint, accessKey, secretKey });
+      await credentials.save(id, accessKey, secretKey);
       const conn: Connection = {
-        id: `c_${Date.now()}`,
-        name: form.name || `${PROVIDERS[provider].name} Connection`,
+        id,
+        name: form.name.trim() || `${PROVIDERS[provider].name} Connection`,
         provider,
-        region: form.region,
-        endpoint: form.endpoint,
-        accessKey: form.accessKey,
-        secretKey: form.secretKey,
+        region,
+        endpoint,
         status: "connected",
-        buckets: 0,
-        size: "0 GB",
+        buckets: buckets.length,
+        size: "—",
       };
       addConnection(conn);
-      setConnecting(false);
       setPhase("success");
-    }, 1800);
+    } catch (err) {
+      setError(String(err).replace(/^Error: /, ""));
+    } finally {
+      setConnecting(false);
+    }
   }
 
   return (
@@ -130,6 +148,7 @@ export function Onboarding() {
             setForm={setForm}
             needsEndpoint={needsEndpoint}
             connecting={connecting}
+            error={error}
             onConnect={handleConnect}
           />
         )}
@@ -268,6 +287,7 @@ interface SetupPhaseProps {
   setForm: React.Dispatch<React.SetStateAction<SetupPhaseProps["form"]>>;
   needsEndpoint: boolean;
   connecting: boolean;
+  error: string;
   onConnect: () => void;
 }
 
@@ -280,6 +300,7 @@ function SetupPhase({
   setForm,
   needsEndpoint,
   connecting,
+  error,
   onConnect,
 }: SetupPhaseProps) {
   const f = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -450,6 +471,24 @@ function SetupPhase({
               onChange={f("endpoint")}
               placeholder="https://..."
             />
+          )}
+
+          {error && (
+            <div
+              role="alert"
+              style={{
+                padding: "10px 12px",
+                borderRadius: 10,
+                background: "rgba(232,88,88,0.12)",
+                border: "1px solid rgba(232,88,88,0.35)",
+                color: "#FF8A8A",
+                fontSize: 12.5,
+                lineHeight: 1.5,
+                wordBreak: "break-word",
+              }}
+            >
+              {error}
+            </div>
           )}
 
           <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
