@@ -49,7 +49,13 @@ export function installMockBackend() {
       const args = (raw ?? {}) as Record<string, string>;
       await wait(250);
       switch (cmd) {
-        case "test_connection":
+        case "test_connection": {
+          // Keys starting with "wrong" fail the way MinIO does (note the 403).
+          const draft = (raw as { draft?: { access_key?: string } } | undefined)?.draft;
+          if (draft?.access_key?.startsWith("wrong"))
+            throw "service error: unhandled error (InvalidAccessKeyId): The Access Key Id you provided does not exist in our records. (status code: 403)";
+          return Object.keys(buckets).map((name, i) => ({ name, creation_date: at(100 + i * 40) }));
+        }
         case "list_buckets":
           return Object.keys(buckets).map((name, i) => ({ name, creation_date: at(100 + i * 40) }));
         case "list_objects":

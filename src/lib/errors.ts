@@ -5,6 +5,8 @@ export interface FriendlyError {
   message: string;
   /** The raw error text, for "Details". */
   details: string;
+  /** Which rule matched, e.g. "badKeys" or "denied" ("generic" when none did). */
+  kind: string;
 }
 
 const RULES: Array<[RegExp, string]> = [
@@ -26,5 +28,5 @@ const RULES: Array<[RegExp, string]> = [
 export function friendlyError(err: unknown): FriendlyError {
   const details = String(err instanceof Error ? err.message : err).replace(/^Error:\s*/, "");
   const key = RULES.find(([re]) => re.test(details))?.[1] ?? "errors.generic";
-  return { message: i18n.t(key), details };
+  return { message: i18n.t(key), details, kind: key.replace(/^errors\./, "") };
 }

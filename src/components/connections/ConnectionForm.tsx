@@ -67,6 +67,15 @@ export function ConnectionForm({
     setTestResult(null);
   };
 
+  /** Typing in a field clears its error and any earlier test result. */
+  const edit =
+    (set: (v: string) => void, field?: keyof Errors) =>
+    (e: { target: { value: string } }) => {
+      set(e.target.value);
+      if (field && errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
+      setTestResult(null);
+    };
+
   const validate = (): Errors => {
     const e: Errors = {};
     if (p.needsEndpoint && !endpoint.trim()) e.endpoint = t("form.endpointRequired");
@@ -140,7 +149,9 @@ export function ConnectionForm({
     void save();
   };
 
-  const deniedOnly = testResult && !testResult.ok && /denied|forbidden|403/i.test(friendlyError(testResult.error).details);
+  // Keys work but may not list buckets: offer to save anyway. Wrong keys also
+  // come back as HTTP 403, so go by the recognised error, not the raw text.
+  const deniedOnly = testResult && !testResult.ok && friendlyError(testResult.error).kind === "denied";
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-5">
@@ -173,7 +184,7 @@ export function ConnectionForm({
         <Input
           id={`${uid}-name`}
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={edit(setName)}
           placeholder={t("form.namePlaceholder", { provider: p.name })}
           autoComplete="off"
         />
@@ -184,7 +195,7 @@ export function ConnectionForm({
           <Input
             id={`${uid}-endpoint`}
             value={endpoint}
-            onChange={(e) => setEndpoint(e.target.value)}
+            onChange={edit(setEndpoint, "endpoint")}
             placeholder={p.endpointExample}
             className="font-mono text-xs"
             dir="ltr"
@@ -201,7 +212,7 @@ export function ConnectionForm({
         <Input
           id={`${uid}-region`}
           value={region}
-          onChange={(e) => setRegion(e.target.value)}
+          onChange={edit(setRegion, "region")}
           placeholder={p.regionExample ?? p.defaultRegion}
           className="font-mono text-xs"
           dir="ltr"
@@ -218,7 +229,7 @@ export function ConnectionForm({
           <Input
             id={`${uid}-ak`}
             value={accessKey}
-            onChange={(e) => setAccessKey(e.target.value)}
+            onChange={edit(setAccessKey, "keys")}
             className="font-mono text-xs"
             dir="ltr"
             spellCheck={false}
@@ -235,7 +246,7 @@ export function ConnectionForm({
               id={`${uid}-sk`}
               type={showSecret ? "text" : "password"}
               value={secretKey}
-              onChange={(e) => setSecretKey(e.target.value)}
+              onChange={edit(setSecretKey, "keys")}
               className="font-mono text-xs"
               dir="ltr"
               spellCheck={false}

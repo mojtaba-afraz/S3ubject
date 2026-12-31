@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { CheckCircle2, CircleAlert, FilePlus2, Loader2, X } from "lucide-react";
@@ -52,14 +52,14 @@ export function UploadDialog() {
   const loadFiles = useStore((s) => s.loadFiles);
   const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
-  const target = useRef<Target | null>(null);
+  const [target, setTarget] = useState<Target | null>(null);
 
   // Remember where the files go when the dialog opens.
   useEffect(() => {
     if (!open) return;
     const s = useStore.getState();
     const conn = s.connections.find((c) => c.id === s.selectedConnectionId);
-    target.current = conn && s.selectedBucket ? { conn, bucket: s.selectedBucket, prefix: prefixOf(s.path) } : null;
+    setTarget(conn && s.selectedBucket ? { conn, bucket: s.selectedBucket, prefix: prefixOf(s.path) } : null);
   }, [open]);
 
   const addPaths = async (paths: string[]) => {
@@ -120,7 +120,7 @@ export function UploadDialog() {
   const hasFailed = rows.some((r) => r.status === "failed");
 
   const start = async () => {
-    const to = target.current;
+    const to = target;
     if (!to || toSend.length === 0) return;
     setBusy(true);
     for (const r of todo) if (r.exists && !r.replace) patch(r.path, { status: "skipped" });
@@ -147,7 +147,7 @@ export function UploadDialog() {
     }
   };
 
-  const location = target.current ? `${target.current.bucket}/${target.current.prefix}` : "";
+  const location = target ? `${target.bucket}/${target.prefix}` : "";
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>

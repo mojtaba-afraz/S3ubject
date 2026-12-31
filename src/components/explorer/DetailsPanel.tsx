@@ -48,7 +48,8 @@ function usePreview(item: FileItem | null): Preview {
     return () => {
       cancelled = true;
     };
-  }, [item?.key, item?.kind, item?.ext, conn, bucket]);
+    // etag/modified: reload when the file itself changed (e.g. replaced by an upload).
+  }, [item?.key, item?.kind, item?.ext, item?.etag, item?.modified, conn, bucket]);
 
   return preview;
 }
