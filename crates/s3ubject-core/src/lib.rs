@@ -7,9 +7,11 @@
 //! the desktop app) is not this crate's business.
 
 mod capacity;
+mod error;
 mod objects;
 
 pub use capacity::ServerCapacity;
+pub use error::{Error, ErrorKind, Result};
 pub use objects::{
     BucketInfo, LargeObject, ListObjectsResult, ObjectInfo, TextPreview, UsageEntry, UsagePart,
 };
@@ -17,14 +19,6 @@ pub use objects::{
 use aws_config::BehaviorVersion;
 use aws_sdk_s3::Client;
 use serde::{Deserialize, Serialize};
-
-pub type Result<T> = std::result::Result<T, String>;
-
-/// Full error text, including the S3 error code (e.g. `InvalidAccessKeyId`),
-/// instead of the SDK's bare "service error".
-pub(crate) fn describe<E: std::error::Error>(err: E) -> String {
-    aws_sdk_s3::error::DisplayErrorContext(err).to_string()
-}
 
 /// A connection's access key pair.
 #[derive(Clone, Serialize, Deserialize)]

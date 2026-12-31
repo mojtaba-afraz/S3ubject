@@ -20,7 +20,8 @@ export interface Connection {
 /** Live state of a connection (not persisted). */
 export interface ConnectionState {
   status: "idle" | "loading" | "connected" | "error";
-  error?: string;
+  /** As thrown: friendlyError() turns it into words. */
+  error?: unknown;
 }
 
 export interface Bucket {

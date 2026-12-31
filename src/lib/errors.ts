@@ -1,4 +1,5 @@
 import i18n from "@/i18n";
+import type { CommandError, ErrorKind } from "@/lib/s3";
 
 export interface FriendlyError {
   /** One plain sentence for everyone. */
@@ -9,6 +10,35 @@ export interface FriendlyError {
   kind: string;
 }
 
+/** Plain words for each kind of error the Rust side reports. */
+const BY_KIND: Record<ErrorKind, string | null> = {
+  InvalidCredentials: "errors.badKeys",
+  AccessDenied: "errors.denied",
+  NoSuchBucket: "errors.noBucket",
+  NoSuchKey: "errors.noObject",
+  NotFound: "errors.notFound",
+  BucketTaken: "errors.bucketTaken",
+  InvalidBucketName: "errors.bucketName",
+  BucketNotEmpty: "errors.bucketNotEmpty",
+  Unreachable: "errors.unreachable",
+  Tls: "errors.tls",
+  NotSupported: "errors.notSupported",
+  NoKeys: "errors.noKeys",
+  Keychain: "errors.keychain",
+  // Not sorted on the Rust side: the text rules below may still know it.
+  Other: null,
+};
+
+function isCommandError(err: unknown): err is CommandError {
+  return (
+    typeof err === "object" &&
+    err !== null &&
+    typeof (err as CommandError).kind === "string" &&
+    typeof (err as CommandError).message === "string"
+  );
+}
+
+/** For errors that arrive as plain text: from Tauri itself, or from JavaScript. */
 const RULES: Array<[RegExp, string]> = [
   [/No saved keys/i, "errors.noKeys"],
   [/keychain|Secret Service/i, "errors.keychain"],
@@ -31,7 +61,8 @@ const RULES: Array<[RegExp, string]> = [
 
 /** Turns an error from Rust or the SDK into words a non-developer can act on. */
 export function friendlyError(err: unknown): FriendlyError {
-  const details = String(err instanceof Error ? err.message : err).replace(/^Error:\s*/, "");
-  const key = RULES.find(([re]) => re.test(details))?.[1] ?? "errors.generic";
+  const typed = isCommandError(err);
+  const details = typed ? err.message : String(err instanceof Error ? err.message : err).replace(/^Error:\s*/, "");
+  const key = (typed && BY_KIND[err.kind]) || RULES.find(([re]) => re.test(details))?.[1] || "errors.generic";
   return { message: i18n.t(key), details, kind: key.replace(/^errors\./, "") };
 }

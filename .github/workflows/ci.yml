@@ -48,3 +48,6 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+      # The test run rewrites src/lib/bindings.ts from the Rust commands.
+      - name: TypeScript bindings are up to date
+        run: git diff --exit-code -- src/lib/bindings.ts

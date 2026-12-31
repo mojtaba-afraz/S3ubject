@@ -6,16 +6,17 @@ use std::path::Path;
 use std::time::Duration;
 
 use s3ubject_core::{
-    BucketInfo, Connection, Keys, ListObjectsResult, ServerCapacity, Settings, TextPreview,
+    BucketInfo, Connection, Error, Keys, ListObjectsResult, ServerCapacity, Settings, TextPreview,
     UsagePart,
 };
 use serde::{Deserialize, Serialize};
+use specta::Type;
 
 use crate::credentials;
 
 /// A saved connection, as the frontend knows it: no keys. The keys are
 /// loaded from the system keychain by `id`.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Type)]
 pub struct ConnectionRef {
     pub id: String,
     pub region: String,
@@ -31,7 +32,7 @@ impl ConnectionRef {
 /// A connection that is being set up and is not saved yet: the keys come
 /// straight from the form, only to test them. No `Debug`, so the keys
 /// cannot end up in a log.
-#[derive(Deserialize)]
+#[derive(Deserialize, Type)]
 pub struct ConnectionDraft {
     pub region: String,
     pub endpoint: Option<String>,
@@ -40,21 +41,21 @@ pub struct ConnectionDraft {
 }
 
 /// Client for a saved connection, with its keys read from the keychain.
-async fn open(connection: &ConnectionRef) -> Result<Connection, String> {
+async fn open(connection: &ConnectionRef) -> Result<Connection, Error> {
     let keys = credentials::load(&connection.id).await?;
     Ok(Connection::new(connection.settings(), keys).await)
 }
 
 /// Checks keys that are not saved yet, and returns the buckets they can see.
 #[tauri::command]
-pub async fn test_connection(draft: ConnectionDraft) -> Result<Vec<BucketInfo>, String> {
+pub async fn test_connection(draft: ConnectionDraft) -> Result<Vec<BucketInfo>, Error> {
     let settings = Settings::new(&draft.region, draft.endpoint.as_deref());
     let keys = Keys::new(&draft.access_key, &draft.secret_key);
     Connection::new(settings, keys).await.list_buckets().await
 }
 
 #[tauri::command]
-pub async fn list_buckets(connection: ConnectionRef) -> Result<Vec<BucketInfo>, String> {
+pub async fn list_buckets(connection: ConnectionRef) -> Result<Vec<BucketInfo>, Error> {
     open(&connection).await?.list_buckets().await
 }
 
@@ -64,7 +65,7 @@ pub async fn list_objects(
     bucket: String,
     prefix: Option<String>,
     continuation_token: Option<String>,
-) -> Result<ListObjectsResult, String> {
+) -> Result<ListObjectsResult, Error> {
     open(&connection)
         .await?
         .list_objects(&bucket, prefix.as_deref(), continuation_token.as_deref())
@@ -77,7 +78,7 @@ pub async fn upload_object(
     bucket: String,
     key: String,
     file_path: String,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     open(&connection)
         .await?
         .upload_file(&bucket, &key, Path::new(&file_path))
@@ -90,12 +91,12 @@ pub async fn delete_object(
     connection: ConnectionRef,
     bucket: String,
     key: String,
-) -> Result<(), String> {
+) -> Result<(), Error> {
     open(&connection).await?.delete_object(&bucket, &key).await
 }
 
 #[tauri::command]
-pub async fn create_bucket(connection: ConnectionRef, name: String) -> Result<(), String> {
+pub async fn create_bucket(connection: ConnectionRef, name: String) -> Result<(), Error> {
     open(&connection).await?.create_bucket(&name).await
 }
 
@@ -104,7 +105,7 @@ pub async fn create_folder(
     connection: ConnectionRef,
     bucket: String,
     key: String,
-) -> Result<(), String> {
+) -> Result<(), Error> {
     open(&connection).await?.create_folder(&bucket, &key).await
 }
 
@@ -114,7 +115,7 @@ pub async fn get_presigned_url(
     bucket: String,
     key: String,
     expires_in_seconds: u64,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     open(&connection)
         .await?
         .presigned_get_url(&bucket, &key, Duration::from_secs(expires_in_seconds))
@@ -129,7 +130,7 @@ pub async fn scan_usage(
     bucket: String,
     continuation_token: Option<String>,
     max_pages: Option<u32>,
-) -> Result<UsagePart, String> {
+) -> Result<UsagePart, Error> {
     open(&connection)
         .await?
         .scan_usage(&bucket, continuation_token, max_pages.unwrap_or(10))
@@ -144,7 +145,7 @@ pub async fn objects_exist(
     connection: ConnectionRef,
     bucket: String,
     keys: Vec<String>,
-) -> Result<Vec<Option<bool>>, String> {
+) -> Result<Vec<Option<bool>>, Error> {
     Ok(open(&connection).await?.objects_exist(&bucket, &keys).await)
 }
 
@@ -157,7 +158,7 @@ pub async fn preview_object_text(
     bucket: String,
     key: String,
     max_bytes: u64,
-) -> Result<TextPreview, String> {
+) -> Result<TextPreview, Error> {
     open(&connection)
         .await?
         .preview_text(&bucket, &key, max_bytes)
@@ -172,7 +173,7 @@ pub async fn server_capacity(connection: ConnectionRef) -> Option<ServerCapacity
 }
 
 /// A local file picked or dropped for upload.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Type)]
 pub struct LocalFile {
     /// `None` when the path is missing or unreadable.
     pub size: Option<u64>,

@@ -1,12 +1,20 @@
-import { invoke } from "@tauri-apps/api/core";
+import { commands, type ConnectionRef } from "@/lib/bindings";
 import type { Connection } from "@/types";
 
-/** What Rust needs to find a saved connection; its keys come from the keychain. */
-interface ConnectionRef {
-  id: string;
-  region: string;
-  endpoint: string | null;
-}
+// The calls and their types are generated from the Rust commands
+// (src/lib/bindings.ts). This file only adds what the app needs on top:
+// connections as the store keeps them, and waiting for the keychain.
+export type {
+  BucketInfo,
+  CommandError,
+  ErrorKind,
+  ListObjectsResult,
+  ObjectInfo,
+  ServerCapacity,
+  TextPreview,
+  UsageEntry,
+  UsagePart,
+} from "@/lib/bindings";
 
 /** A connection being set up, with keys typed into the form, not saved yet. */
 export interface ConnectionDraft {
@@ -14,41 +22,6 @@ export interface ConnectionDraft {
   endpoint: string;
   accessKey: string;
   secretKey: string;
-}
-
-export interface BucketInfo {
-  name: string;
-  creation_date?: string;
-}
-
-export interface ObjectInfo {
-  key: string;
-  size: number;
-  last_modified?: string;
-  e_tag?: string;
-  storage_class?: string;
-}
-
-export interface ListObjectsResult {
-  objects: ObjectInfo[];
-  prefixes: string[];
-  continuation_token?: string;
-}
-
-export interface UsageEntry {
-  objects: number;
-  bytes: number;
-}
-export interface UsagePart extends UsageEntry {
-  by_ext: Record<string, UsageEntry>;
-  by_folder: Record<string, UsageEntry>;
-  largest: { key: string; size: number }[];
-  continuation_token: string | null;
-}
-
-export interface ServerCapacity {
-  total: number;
-  free: number;
 }
 
 function toRef(conn: Connection): ConnectionRef {
@@ -68,84 +41,58 @@ export function holdS3CallsUntil(ready: Promise<void>) {
   credentialsReady = ready;
 }
 
-async function call<T>(command: string, args: Record<string, unknown>): Promise<T> {
+async function whenReady<T>(run: () => Promise<T>): Promise<T> {
   await credentialsReady;
-  return invoke<T>(command, args);
+  return run();
 }
 
 export const credentials = {
-  save: (connectionId: string, accessKey: string, secretKey: string) =>
-    invoke<void>("save_credentials", { connectionId, accessKey, secretKey }),
-
-  remove: (connectionId: string) => invoke<void>("delete_credentials", { connectionId }),
-
-  exists: (connectionId: string) => invoke<boolean>("has_credentials", { connectionId }),
+  save: (connectionId: string, accessKey: string, secretKey: string) => commands.saveCredentials(connectionId, accessKey, secretKey),
+  remove: (connectionId: string) => commands.deleteCredentials(connectionId),
+  exists: (connectionId: string) => commands.hasCredentials(connectionId),
 };
 
 export const s3 = {
   /** Checks keys that are not saved yet; returns the buckets they can see. */
   testConnection: (draft: ConnectionDraft) =>
-    invoke<BucketInfo[]>("test_connection", {
-      draft: {
-        region: draft.region,
-        endpoint: draft.endpoint || null,
-        access_key: draft.accessKey,
-        secret_key: draft.secretKey,
-      },
+    commands.testConnection({
+      region: draft.region,
+      endpoint: draft.endpoint || null,
+      access_key: draft.accessKey,
+      secret_key: draft.secretKey,
     }),
 
-  listBuckets: (conn: Connection) => call<BucketInfo[]>("list_buckets", { connection: toRef(conn) }),
+  listBuckets: (conn: Connection) => whenReady(() => commands.listBuckets(toRef(conn))),
 
   listObjects: (conn: Connection, bucket: string, prefix?: string, continuationToken?: string) =>
-    call<ListObjectsResult>("list_objects", {
-      connection: toRef(conn),
-      bucket,
-      prefix: prefix ?? null,
-      continuationToken: continuationToken ?? null,
-    }),
+    whenReady(() => commands.listObjects(toRef(conn), bucket, prefix ?? null, continuationToken ?? null)),
 
   uploadObject: (conn: Connection, bucket: string, key: string, filePath: string) =>
-    call<string>("upload_object", {
-      connection: toRef(conn),
-      bucket,
-      key,
-      filePath,
-    }),
+    whenReady(() => commands.uploadObject(toRef(conn), bucket, key, filePath)),
 
-  deleteObject: (conn: Connection, bucket: string, key: string) => call<void>("delete_object", { connection: toRef(conn), bucket, key }),
+  deleteObject: (conn: Connection, bucket: string, key: string) => whenReady(() => commands.deleteObject(toRef(conn), bucket, key)),
 
-  createBucket: (conn: Connection, name: string) => call<void>("create_bucket", { connection: toRef(conn), name }),
+  createBucket: (conn: Connection, name: string) => whenReady(() => commands.createBucket(toRef(conn), name)),
 
-  createFolder: (conn: Connection, bucket: string, key: string) => call<void>("create_folder", { connection: toRef(conn), bucket, key }),
+  createFolder: (conn: Connection, bucket: string, key: string) => whenReady(() => commands.createFolder(toRef(conn), bucket, key)),
 
   /** The start of an object as text, for the details panel. */
   previewText: (conn: Connection, bucket: string, key: string, maxBytes: number) =>
-    call<{ text: string; truncated: boolean }>("preview_object_text", {
-      connection: toRef(conn),
-      bucket,
-      key,
-      maxBytes,
-    }),
+    whenReady(() => commands.previewObjectText(toRef(conn), bucket, key, maxBytes)),
 
   /** Local files picked for upload: size (null when unreadable) and whether it is a folder. */
-  fileSizes: (paths: string[]) => invoke<{ size: number | null; dir: boolean }[]>("file_sizes", { paths }),
+  fileSizes: (paths: string[]) => commands.fileSizes(paths),
 
   /** Totals for the next stretch of a bucket (up to maxPages × 1000 objects). */
   scanUsage: (conn: Connection, bucket: string, continuationToken: string | null, maxPages = 10) =>
-    call<UsagePart>("scan_usage", { connection: toRef(conn), bucket, continuationToken, maxPages }),
+    whenReady(() => commands.scanUsage(toRef(conn), bucket, continuationToken, maxPages)),
 
   /** A MinIO server's drive space, when its admin API answers; null otherwise. */
-  serverCapacity: (conn: Connection) => call<ServerCapacity | null>("server_capacity", { connection: toRef(conn) }),
+  serverCapacity: (conn: Connection) => whenReady(() => commands.serverCapacity(toRef(conn))),
 
   /** Whether each key already exists (asks the server); null = couldn't check. */
-  objectsExist: (conn: Connection, bucket: string, keys: string[]) =>
-    call<(boolean | null)[]>("objects_exist", { connection: toRef(conn), bucket, keys }),
+  objectsExist: (conn: Connection, bucket: string, keys: string[]) => whenReady(() => commands.objectsExist(toRef(conn), bucket, keys)),
 
   getPresignedUrl: (conn: Connection, bucket: string, key: string, expiresInSeconds = 3600) =>
-    call<string>("get_presigned_url", {
-      connection: toRef(conn),
-      bucket,
-      key,
-      expiresInSeconds,
-    }),
+    whenReady(() => commands.getPresignedUrl(toRef(conn), bucket, key, expiresInSeconds)),
 };

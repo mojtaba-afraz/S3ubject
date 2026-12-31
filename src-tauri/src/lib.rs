@@ -3,12 +3,12 @@ mod credentials;
 
 use tauri::Manager;
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
-pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_shell::init())
-        .invoke_handler(tauri::generate_handler![
+/// Every command the frontend can call. `src/lib/bindings.ts` is generated
+/// from this list (see the `bindings` test), so the TypeScript types always
+/// match the Rust ones.
+fn specta() -> tauri_specta::Builder<tauri::Wry> {
+    tauri_specta::Builder::<tauri::Wry>::new()
+        .commands(tauri_specta::collect_commands![
             commands::list_buckets,
             commands::list_objects,
             commands::upload_object,
@@ -26,6 +26,22 @@ pub fn run() {
             credentials::delete_credentials,
             credentials::has_credentials,
         ])
+        // Commands throw this; it is not part of any return type.
+        .typ::<s3ubject_core::Error>()
+        // Sizes are u64; no file or bucket comes near 2^53 bytes.
+        .dangerously_cast_bigints_to_number()
+        // One TypeScript type per Rust type: none of them is renamed
+        // differently for sending and receiving.
+        .disable_serde_phases()
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let specta = specta();
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_shell::init())
+        .invoke_handler(specta.invoke_handler())
         .setup(|app| {
             // Debug builds: S3UBJECT_DEVTOOLS=1 opens the web inspector at start.
             #[cfg(debug_assertions)]
@@ -40,4 +56,20 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    /// Writes `src/lib/bindings.ts`. CI runs the tests and then fails if
+    /// the file changed, so a command change must come with its bindings.
+    #[test]
+    fn bindings() {
+        let header = "// Generated from the Rust commands by `cargo test -p s3ubject bindings`. Do not edit.\n";
+        super::specta()
+            .export(
+                specta_typescript::Typescript::default().header(header),
+                concat!(env!("CARGO_MANIFEST_DIR"), "/../src/lib/bindings.ts"),
+            )
+            .expect("export the TypeScript bindings");
+    }
 }

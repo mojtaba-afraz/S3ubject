@@ -106,7 +106,7 @@ export const useUsage = create<UsageState>()(
             for (const [ext, e] of Object.entries(part.by_ext)) add(byExt, ext, e);
             for (const [name, e] of Object.entries(part.by_folder)) add(byFolder, name, e);
             largest = [...largest, ...part.largest].sort((a, b) => b.size - a.size).slice(0, LARGEST);
-            token = part.continuation_token;
+            token = part.continuation_token ?? null;
             progress({});
           } while (token && !stopRequested.has(key));
         } catch (error) {

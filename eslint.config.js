@@ -5,7 +5,8 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   // shadcn/ui primitives are generated code, kept as the generator wrote them.
-  { ignores: ["dist", "src-tauri", "target", "crates", "src/components/ui"] },
+  // src/lib/bindings.ts is generated from the Rust commands.
+  { ignores: ["dist", "src-tauri", "target", "crates", "src/components/ui", "src/lib/bindings.ts"] },
   {
     files: ["**/*.{ts,tsx}"],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],

@@ -10,15 +10,17 @@ use aws_sdk_s3::primitives::ByteStream;
 use aws_sdk_s3::types::{BucketLocationConstraint, CreateBucketConfiguration};
 use serde::{Deserialize, Serialize};
 
-use crate::{describe, Connection, Result};
+use crate::{Connection, Error, Result};
 
 #[derive(Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct BucketInfo {
     pub name: String,
     pub creation_date: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct ObjectInfo {
     pub key: String,
     pub size: u64,
@@ -29,6 +31,7 @@ pub struct ObjectInfo {
 
 /// One page of a folder: its files and its subfolders.
 #[derive(Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct ListObjectsResult {
     pub objects: Vec<ObjectInfo>,
     /// Subfolder prefixes, each ending in `/`.
@@ -39,12 +42,14 @@ pub struct ListObjectsResult {
 
 /// Objects and bytes counted by a usage scan.
 #[derive(Debug, Default, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct UsageEntry {
     pub objects: u64,
     pub bytes: u64,
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct LargeObject {
     pub key: String,
     pub size: u64,
@@ -53,6 +58,7 @@ pub struct LargeObject {
 /// Totals for one stretch of a bucket. The caller adds the stretches up,
 /// so a scan can show progress and be stopped at any point.
 #[derive(Debug, Default, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct UsagePart {
     pub objects: u64,
     pub bytes: u64,
@@ -67,6 +73,7 @@ pub struct UsagePart {
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct TextPreview {
     pub text: String,
     /// The object is longer than what was read.
@@ -80,7 +87,7 @@ pub const MAX_PREVIEW_BYTES: u64 = 1024 * 1024;
 
 impl Connection {
     pub async fn list_buckets(&self) -> Result<Vec<BucketInfo>> {
-        let response = self.client.list_buckets().send().await.map_err(describe)?;
+        let response = self.client.list_buckets().send().await?;
         Ok(response
             .buckets()
             .iter()
@@ -106,8 +113,7 @@ impl Connection {
             .set_prefix(prefix.map(str::to_owned))
             .set_continuation_token(continuation_token.map(str::to_owned))
             .send()
-            .await
-            .map_err(describe)?;
+            .await?;
 
         let objects = response
             .contents()
@@ -135,7 +141,7 @@ impl Connection {
 
     /// Uploads a local file in one request.
     pub async fn upload_file(&self, bucket: &str, key: &str, path: &Path) -> Result<()> {
-        let body = tokio::fs::read(path).await.map_err(describe)?;
+        let body = tokio::fs::read(path).await.map_err(Error::other)?;
         self.upload_bytes(bucket, key, body).await
     }
 
@@ -146,8 +152,7 @@ impl Connection {
             .key(key)
             .body(body.into())
             .send()
-            .await
-            .map_err(describe)?;
+            .await?;
         Ok(())
     }
 
@@ -157,8 +162,7 @@ impl Connection {
             .bucket(bucket)
             .key(key)
             .send()
-            .await
-            .map_err(describe)?;
+            .await?;
         Ok(())
     }
 
@@ -175,7 +179,7 @@ impl Connection {
             req = req.create_bucket_configuration(cfg);
         }
 
-        req.send().await.map_err(describe)?;
+        req.send().await?;
         Ok(())
     }
 
@@ -193,8 +197,7 @@ impl Connection {
             .content_length(0)
             .body(ByteStream::from_static(b""))
             .send()
-            .await
-            .map_err(describe)?;
+            .await?;
         Ok(())
     }
 
@@ -205,15 +208,14 @@ impl Connection {
         key: &str,
         expires_in: Duration,
     ) -> Result<String> {
-        let config = PresigningConfig::expires_in(expires_in).map_err(describe)?;
+        let config = PresigningConfig::expires_in(expires_in).map_err(Error::other)?;
         let presigned = self
             .client
             .get_object()
             .bucket(bucket)
             .key(key)
             .presigned(config)
-            .await
-            .map_err(describe)?;
+            .await?;
         Ok(presigned.uri().to_string())
     }
 
@@ -234,8 +236,7 @@ impl Connection {
                 .bucket(bucket)
                 .set_continuation_token(token.take())
                 .send()
-                .await
-                .map_err(describe)?;
+                .await?;
             for o in response.contents() {
                 part.add(
                     o.key().unwrap_or_default(),
@@ -287,8 +288,7 @@ impl Connection {
             .key(key)
             .range(format!("bytes=0-{}", max_bytes - 1))
             .send()
-            .await
-            .map_err(describe)?;
+            .await?;
         let total = response
             .content_range()
             .and_then(|r| r.rsplit('/').next())
@@ -297,7 +297,7 @@ impl Connection {
             .body
             .collect()
             .await
-            .map_err(describe)?
+            .map_err(Error::other)?
             .into_bytes();
         let truncated = total.map_or(bytes.len() as u64 >= max_bytes, |t| t > bytes.len() as u64);
         Ok(TextPreview {

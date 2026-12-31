@@ -30,9 +30,10 @@ interface Listing {
   nextToken: string | null;
   loading: boolean;
   loadingMore: boolean;
-  error: string | null;
+  /** As thrown: friendlyError() turns it into words. */
+  error: unknown;
   /** "Load more" failed: shown next to the button. */
-  loadMoreError?: string | null;
+  loadMoreError?: unknown;
 }
 
 const EMPTY_LISTING: Listing = { items: [], nextToken: null, loading: false, loadingMore: false, error: null };
@@ -132,7 +133,7 @@ function toItems(result: ListObjectsResult, prefix: string): FileItem[] {
         modified: parseTime(o.last_modified),
         ext: dot > 0 ? name.slice(dot + 1).toLowerCase() : "",
         etag: o.e_tag?.replace(/"/g, ""),
-        storageClass: o.storage_class,
+        storageClass: o.storage_class ?? undefined,
       };
     });
   return [...folders, ...files];
@@ -252,7 +253,7 @@ export const useStore = create<AppState>()(
             return true;
           } catch (err) {
             set((s) => ({
-              connectionState: { ...s.connectionState, [connId]: { status: "error", error: String(err) } },
+              connectionState: { ...s.connectionState, [connId]: { status: "error", error: err } },
             }));
             return false;
           }
@@ -320,7 +321,7 @@ export const useStore = create<AppState>()(
             });
           } catch (err) {
             if (request !== listingRequest) return;
-            set({ listing: { ...EMPTY_LISTING, error: String(err) } });
+            set({ listing: { ...EMPTY_LISTING, error: err } });
           }
         },
 
@@ -346,7 +347,7 @@ export const useStore = create<AppState>()(
             }));
           } catch (err) {
             if (request !== listingRequest) return;
-            set((s) => ({ listing: { ...s.listing, loadingMore: false, loadMoreError: String(err) } }));
+            set((s) => ({ listing: { ...s.listing, loadingMore: false, loadMoreError: err } }));
           }
         },
 

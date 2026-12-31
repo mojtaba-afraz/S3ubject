@@ -16,6 +16,7 @@ use serde_json::Value;
 use crate::Connection;
 
 #[derive(Debug, Serialize, PartialEq)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct ServerCapacity {
     /// Usable bytes on the server's drives.
     pub total: u64,
