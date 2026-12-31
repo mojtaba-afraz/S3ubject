@@ -25,6 +25,14 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - name: One version number
+        run: |
+          app=$(node -p "require('./package.json').version")
+          crates=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          if [ "$app" != "$crates" ]; then
+            echo "::error::package.json is $app but Cargo.toml [workspace.package] is $crates"
+            exit 1
+          fi
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm format:check

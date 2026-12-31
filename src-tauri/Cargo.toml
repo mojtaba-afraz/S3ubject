@@ -1,8 +1,7 @@
 [package]
 name = "s3ubject"
 description = "S3ubject — an open-source desktop client for S3-compatible storage"
-# Kept equal to package.json's version (checked in CI).
-version = "0.1.0"
+version.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true

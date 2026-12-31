@@ -3,6 +3,7 @@ members = ["crates/s3ubject-core", "src-tauri"]
 resolver = "2"
 
 [workspace.package]
+# Kept equal to package.json's version, which the app bundle uses (checked in CI).
 version = "0.1.0"
 authors = ["Mojtaba Afraz"]
 license = "Apache-2.0"
