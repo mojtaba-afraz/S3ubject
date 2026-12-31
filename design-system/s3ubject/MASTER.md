@@ -6,15 +6,28 @@ When a rule here and the code disagree, fix one of them in the same change.
 
 ## Brand
 
+**Tagline:** A fast, open-source desktop client for S3-compatible storage.
+Use it as written (GitHub description, README, About, store listings).
+
 | Asset | Where |
 |---|---|
-| App icon (1024 source) | `design-system/s3ubject/assets/app-icon.svg` → `pnpm tauri icon <svg>` regenerates `src-tauri/icons/*` |
+| App icon (1024 source, with OS padding) | `design-system/s3ubject/assets/app-icon.svg` → `pnpm tauri icon <svg>` regenerates `src-tauri/icons/*` |
+| Mark alone (tile, no padding) | `design-system/s3ubject/assets/app-icon-tile.svg` |
 | Favicon | `public/s3ubject-icon.svg` (same drawing) |
+| Logo lockup for light / dark backgrounds | `design-system/s3ubject/assets/logo-light.png`, `logo-dark.png` (2x) |
+| GitHub social preview (1280 × 640) | `design-system/s3ubject/assets/social-preview.png` |
 | Mark + wordmark in the UI | `src/components/brand/Logo.tsx` (`LogoMark`, `Wordmark`, `Logo`) |
 
+The PNGs are rendered from HTML sources in `design-system/s3ubject/brand/`
+with the app's own Inter font: edit the HTML, then run
+`design-system/s3ubject/brand/render.sh` (needs Google Chrome).
+
 - **Mark:** a bucket holding stored layers, white on a cobalt tile (`#3F8CFF → #0B4FC4`).
-- **Wordmark:** "S3ubject", semibold, tight tracking; "S3" in the link color. Always Latin, left to right, even in Persian UI.
-- **Voice:** plain, short, task-first. Say "folder", not "prefix"; "keys", not "credentials". No marketing words ("luxury", "blazing"). Errors say what happened and what to do; raw SDK text sits behind "Details".
+- **Wordmark:** "S3ubject" in Inter semibold, tight tracking; "S3" in the link color. Always Latin, left to right, even in Persian UI.
+- **Lockup:** mark on the left, wordmark on the right, gap = ¼ of the mark's height; the wordmark's cap height is about ⅔ of the mark.
+- **Clear space:** at least ½ of the mark's height on every side. **Minimum size:** mark 16 px; lockup 96 px wide.
+- **Don't:** recolor the tile or the bucket, put the white bucket on a light background without its tile, stretch or rotate the mark, outline the wordmark, set the wordmark in another font, or write it as "S3Ubject", "s3ubject" or "S3 ubject".
+- **Voice:** plain, short, task-first. Say "folder", not "prefix"; "keys", not "credentials". No marketing words ("luxury", "blazing", "sleek", "effortless") and no emoji in names or descriptions. Errors say what happened and what to do; raw SDK text sits behind "Details". Only describe what works today; anything else is labelled "Planned".
 
 ## Principles
 

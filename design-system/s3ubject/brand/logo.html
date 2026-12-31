@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- Source of logo-light.png / logo-dark.png. Render with ./render.sh -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face {
+    font-family: "Inter";
+    src: url("../../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+    font-weight: 100 900;
+  }
+  html, body { margin: 0; background: transparent; }
+  body {
+    width: 640px; height: 160px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: "Inter", sans-serif;
+    --fg: oklch(0.21 0.012 265); --link: oklch(0.5 0.19 258);
+  }
+  body.dark { --fg: oklch(0.965 0.004 265); --link: oklch(0.76 0.13 250); }
+  .lockup { display: flex; align-items: center; gap: 26px; }
+  .mark { width: 112px; height: 112px; }
+  .word { font-size: 92px; font-weight: 650; letter-spacing: -0.035em; color: var(--fg); line-height: 1; padding-bottom: 6px; }
+  .word b { font-weight: inherit; color: var(--link); }
+</style>
+</head>
+<body>
+  <div class="lockup">
+    <img class="mark" src="../assets/app-icon-tile.svg" alt="">
+    <span class="word"><b>S3</b>ubject</span>
+  </div>
+  <script>if (location.hash === "#dark") document.body.classList.add("dark");</script>
+</body>
+</html>

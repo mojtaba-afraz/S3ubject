@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 824 824">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3F8CFF"/>
+      <stop offset="1" stop-color="#0B4FC4"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.32"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.12"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)"/>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#sheen)"/>
+  <rect x="101.5" y="101.5" width="821" height="821" rx="184.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="3"/>
+  <!-- bucket body -->
+  <path d="M298 392 L352 712 Q512 790 672 712 L726 392 Z" fill="url(#body)"/>
+  <path d="M298 392 L352 712 Q512 790 672 712 L726 392" fill="none" stroke="#FFFFFF" stroke-width="40" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- stored layers -->
+  <path d="M322 534 Q512 600 702 534" fill="none" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="30" stroke-linecap="round"/>
+  <path d="M340 630 Q512 690 684 630" fill="none" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="30" stroke-linecap="round"/>
+  <!-- rim -->
+  <ellipse cx="512" cy="392" rx="214" ry="66" fill="#0B4FC4" fill-opacity="0.35" stroke="#FFFFFF" stroke-width="40"/>
+</svg>
