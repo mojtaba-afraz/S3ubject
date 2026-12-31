@@ -53,7 +53,8 @@ docker compose up -d
 ```
 
 If ports 9000 and 9001 are taken, pick others with `S3UBJECT_MINIO_PORT` and
-`S3UBJECT_MINIO_CONSOLE_PORT`.
+`S3UBJECT_MINIO_CONSOLE_PORT`. If `quay.io` can't be reached from your network, point
+`S3UBJECT_MINIO_IMAGE` at another copy of the MinIO image.
 
 In S3ubject, add a connection with provider **MinIO**, endpoint `http://localhost:9000`,
 region `us-east-1`, access key `minioadmin` and secret key `minioadmin`. The MinIO console
