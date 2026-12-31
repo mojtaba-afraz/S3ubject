@@ -1,0 +1,74 @@
+name: Bug report
+description: Something in S3ubject doesn't work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Never paste access keys, secret keys or tokens** here, in logs or in screenshots: replace them with `***`. If a key was exposed, rotate it with your provider.
+
+        Security problems go through the [security policy](https://github.com/mojtaba-afraz/S3ubject/security/policy), not a public issue.
+  - type: input
+    id: app-version
+    attributes:
+      label: S3ubject version
+      description: Shown in Settings → About.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and version
+      placeholder: "macOS 15.2, Windows 11 24H2, Ubuntu 24.04"
+    validations:
+      required: true
+  - type: dropdown
+    id: provider
+    attributes:
+      label: S3 provider
+      options:
+        - AWS S3
+        - Cloudflare R2
+        - Backblaze B2
+        - MinIO
+        - DigitalOcean Spaces
+        - Wasabi
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a bucket
+        2. Drag a folder onto the file list
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead
+      description: Include the error text (and the text under "Details", if there is one). Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Bucket size, region, endpoint type, or anything else that might matter. Remove private names you don't want public.
+  - type: checkboxes
+    id: no-secrets
+    attributes:
+      label: Before you submit
+      options:
+        - label: This issue contains no access keys, secret keys or tokens.
+          required: true

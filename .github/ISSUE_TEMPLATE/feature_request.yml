@@ -1,0 +1,40 @@
+name: Feature request
+description: Suggest something S3ubject should do.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for the idea. Please check open issues first in case someone has asked already.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the task and what gets in the way today.
+      placeholder: "I keep the same files in two buckets and want to …"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would help
+      description: How you picture it working. Keyboard shortcuts and menus count too.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you've tried
+      description: Other tools or workarounds, and why they fall short.
+  - type: dropdown
+    id: provider
+    attributes:
+      label: Provider it matters most for
+      options:
+        - Any provider
+        - AWS S3
+        - Cloudflare R2
+        - Backblaze B2
+        - MinIO
+        - DigitalOcean Spaces
+        - Wasabi
+        - Other

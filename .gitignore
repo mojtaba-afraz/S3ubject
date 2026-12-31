@@ -8,3 +8,6 @@ build/
 src-tauri/target/
 **/*.rs.bk
 Cargo.lock
+
+# macOS
+.DS_Store

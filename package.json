@@ -2,6 +2,13 @@
   "name": "s3ubject",
   "private": true,
   "version": "0.1.0",
+  "description": "A fast, open-source desktop client for S3-compatible storage.",
+  "license": "Apache-2.0",
+  "author": "Mojtaba Afraz",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mojtaba-afraz/S3ubject"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",

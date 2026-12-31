@@ -2,7 +2,9 @@
 name = "s3ubject"
 version = "0.1.0"
 description = "S3ubject — an open-source desktop client for S3-compatible storage"
-authors = ["S3ubject"]
+authors = ["Mojtaba Afraz"]
+license = "Apache-2.0"
+repository = "https://github.com/mojtaba-afraz/S3ubject"
 edition = "2021"
 
 [lib]
