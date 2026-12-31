@@ -1,0 +1,47 @@
+<!doctype html>
+<!-- Source of ../assets/social-preview.png (GitHub social preview, 1280 x 640). Render with ./render.sh -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face {
+    font-family: "Inter";
+    src: url("../../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+    font-weight: 100 900;
+  }
+  html, body { margin: 0; }
+  body {
+    width: 1280px; height: 640px; overflow: hidden; position: relative;
+    font-family: "Inter", sans-serif; color: oklch(0.965 0.004 265);
+    background:
+      radial-gradient(900px 520px at 88% 110%, oklch(0.55 0.2 258 / 0.55), transparent 70%),
+      radial-gradient(700px 420px at 0% 0%, oklch(0.4 0.12 258 / 0.35), transparent 70%),
+      oklch(0.17 0.012 265);
+  }
+  .copy { position: absolute; left: 80px; top: 96px; width: 520px; }
+  .lockup { display: flex; align-items: center; gap: 20px; }
+  .lockup img { width: 84px; height: 84px; }
+  .word { font-size: 64px; font-weight: 650; letter-spacing: -0.035em; line-height: 1; padding-bottom: 4px; }
+  .word b { font-weight: inherit; color: oklch(0.76 0.13 250); }
+  h1 { margin: 48px 0 0; font-size: 40px; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; }
+  p { margin: 28px 0 0; font-size: 22px; line-height: 1.5; color: oklch(0.78 0.012 265); }
+  .meta { position: absolute; left: 80px; bottom: 72px; font-size: 18px; color: oklch(0.7 0.012 265); letter-spacing: 0.01em; }
+  .shot {
+    position: absolute; left: 650px; top: 120px; width: 900px;
+    border-radius: 14px; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 30px 80px rgba(0,0,0,.55);
+  }
+</style>
+</head>
+<body>
+  <div class="copy">
+    <div class="lockup">
+      <img src="../assets/app-icon-tile.svg" alt="">
+      <span class="word"><b>S3</b>ubject</span>
+    </div>
+    <h1>A fast, open-source desktop client for S3&#8209;compatible storage.</h1>
+    <p>AWS S3, Cloudflare R2, Backblaze B2, MinIO and more. Keys stay in your system keychain.</p>
+  </div>
+  <div class="meta">macOS · Windows · Linux &nbsp;·&nbsp; Apache-2.0</div>
+  <img class="shot" src="../../../.github/assets/explorer-dark.png" alt="" style="width:960px;left:640px;top:110px;border-radius:0;box-shadow:none">
+</body>
+</html>
