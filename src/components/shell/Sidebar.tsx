@@ -11,7 +11,7 @@ import {
   Settings,
   Trash2,
   RefreshCw,
-ChartPie,
+  ChartPie,
 } from "lucide-react";
 import { useStore } from "@/store";
 import { actions } from "@/lib/actions";
@@ -36,11 +36,7 @@ export function Sidebar() {
   const screen = useStore((s) => s.screen);
 
   return (
-    <aside
-      data-tour="sidebar"
-      className="glass-chrome flex w-60 shrink-0 flex-col border-e select-none"
-      aria-label={t("nav.sidebar")}
-    >
+    <aside data-tour="sidebar" className="glass-chrome flex w-60 shrink-0 flex-col border-e select-none" aria-label={t("nav.sidebar")}>
       {/* Title bar area: on macOS the window buttons sit at the start. */}
       <div data-tauri-drag-region className="flex h-13 shrink-0 items-center px-4 mac:ltr:pl-[84px]">
         <Logo className="pointer-events-none text-[15px]" markClassName="size-5" />
@@ -136,7 +132,10 @@ function ConnectionNode({ conn }: { conn: Connection }) {
           className="flex h-full min-w-0 flex-1 items-center gap-1.5 ps-1 text-start"
         >
           <ChevronRight
-            className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform rtl:-scale-x-100", expanded && "rotate-90 rtl:-rotate-90")}
+            className={cn(
+              "size-3.5 shrink-0 text-muted-foreground transition-transform rtl:-scale-x-100",
+              expanded && "rotate-90 rtl:-rotate-90"
+            )}
             aria-hidden
           />
           <ProviderBadge provider={conn.provider} />
@@ -248,7 +247,6 @@ function StatusMark({ status }: { status: "idle" | "loading" | "connected" | "er
   const label = t(`status.${status}`);
   if (status === "loading") return <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-label={label} />;
   if (status === "error") return <CircleAlert className="size-3.5 shrink-0 text-destructive" aria-label={label} />;
-  if (status === "connected")
-    return <span className="me-1 size-1.5 shrink-0 rounded-full bg-success" role="img" aria-label={label} />;
+  if (status === "connected") return <span className="me-1 size-1.5 shrink-0 rounded-full bg-success" role="img" aria-label={label} />;
   return null;
 }

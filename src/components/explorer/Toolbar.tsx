@@ -1,18 +1,6 @@
 import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  ArrowUp,
-  Copy,
-  FolderPlus,
-  LayoutGrid,
-  List,
-  MoreHorizontal,
-  PanelRight,
-  RefreshCw,
-  Search,
-  Upload,
-  X,
-} from "lucide-react";
+import { ArrowUp, Copy, FolderPlus, LayoutGrid, List, MoreHorizontal, PanelRight, RefreshCw, Search, Upload, X } from "lucide-react";
 import { useStore } from "@/store";
 import { actions, SEARCH_INPUT_ID } from "@/lib/actions";
 import { modKey } from "@/lib/platform";
@@ -65,11 +53,7 @@ export function Toolbar() {
   };
 
   return (
-    <header
-      data-tauri-drag-region
-      data-tour="toolbar"
-      className="flex h-13 shrink-0 items-center gap-2 border-b px-3 mac:rtl:pl-[84px]"
-    >
+    <header data-tauri-drag-region data-tour="toolbar" className="flex h-13 shrink-0 items-center gap-2 border-b px-3 mac:rtl:pl-[84px]">
       {hasBucket && (
         <Tip label={t("toolbar.up")} shortcut={`${modKey}↑`}>
           <Button variant="ghost" size="icon-sm" onClick={goUp} disabled={path.length === 0} aria-label={t("toolbar.up")}>
@@ -138,7 +122,13 @@ export function Toolbar() {
           {hasBucket && (
             <li className="shrink-0">
               <Tip label={t("toolbar.copyPath")}>
-                <Button variant="ghost" size="icon-xs" className="ms-0.5 text-muted-foreground" onClick={copyPath} aria-label={t("toolbar.copyPath")}>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  className="ms-0.5 text-muted-foreground"
+                  onClick={copyPath}
+                  aria-label={t("toolbar.copyPath")}
+                >
                   <Copy />
                 </Button>
               </Tip>

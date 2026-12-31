@@ -85,7 +85,13 @@ export function Tour() {
         className="pointer-events-none absolute rounded-lg ring-2 ring-ring transition-all duration-200"
         style={
           rect
-            ? { left: rect.left + 2, top: rect.top + 2, width: rect.width - 4, height: rect.height - 4, boxShadow: "0 0 0 9999px rgb(0 0 0 / 0.45)" }
+            ? {
+                left: rect.left + 2,
+                top: rect.top + 2,
+                width: rect.width - 4,
+                height: rect.height - 4,
+                boxShadow: "0 0 0 9999px rgb(0 0 0 / 0.45)",
+              }
             : { inset: 0, boxShadow: "inset 0 0 0 9999px rgb(0 0 0 / 0.45)" }
         }
       />

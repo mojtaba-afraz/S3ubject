@@ -50,6 +50,7 @@ function usePreview(item: FileItem | null): Preview {
       cancelled = true;
     };
     // etag/modified: reload when the file itself changed (e.g. replaced by an upload).
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the fields above, not the item object, which is new on every listing
   }, [item?.key, item?.kind, item?.ext, item?.etag, item?.modified, conn, bucket]);
 
   return preview;
@@ -114,7 +115,16 @@ export function DetailsPanel({ className }: { className?: string }) {
             <Field label={t("details.location")} value={`s3://${bucket}/${item.key}`} mono copy />
             {item.kind === "file" && (
               <>
-                <Field label={t("details.size")} value={item.size == null ? "—" : item.size < 1024 ? formatBytes(item.size) : `${formatBytes(item.size)} (${isolate(`${formatNumber(item.size)} B`)})`} />
+                <Field
+                  label={t("details.size")}
+                  value={
+                    item.size == null
+                      ? "—"
+                      : item.size < 1024
+                        ? formatBytes(item.size)
+                        : `${formatBytes(item.size)} (${isolate(`${formatNumber(item.size)} B`)})`
+                  }
+                />
                 <Field label={t("details.modified")} value={formatDateTime(item.modified)} />
                 {item.storageClass && <Field label={t("details.storageClass")} value={item.storageClass} mono />}
                 {item.etag && <Field label={t("details.etag")} value={item.etag} mono copy />}
@@ -139,14 +149,22 @@ function PreviewBox({ preview, name }: { preview: Preview; name: string }) {
     );
   if (preview.kind === "image")
     return (
-      <div className={cn(box, "flex max-h-64 items-center justify-center bg-[repeating-conic-gradient(var(--muted)_0_25%,transparent_0_50%)] bg-[length:16px_16px]")}>
+      <div
+        className={cn(
+          box,
+          "flex max-h-64 items-center justify-center bg-[repeating-conic-gradient(var(--muted)_0_25%,transparent_0_50%)] bg-[length:16px_16px]"
+        )}
+      >
         <img src={preview.url} alt={t("details.imageAlt", { name })} className="max-h-64 w-full object-contain" />
       </div>
     );
   if (preview.kind === "text")
     return (
       <div className={box}>
-        <pre className="max-h-64 overflow-auto p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] select-text" dir="ltr">
+        <pre
+          className="max-h-64 overflow-auto p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] select-text"
+          dir="ltr"
+        >
           {preview.text}
         </pre>
         {preview.truncated && (
@@ -186,7 +204,11 @@ function Field({ label, value, mono, copy }: { label: string; value: string; mon
             }}
           >
             {copied ? <Check className="text-success" /> : <Copy />}
-            {copied && <span className="sr-only" role="status">{t("common.copied")}</span>}
+            {copied && (
+              <span className="sr-only" role="status">
+                {t("common.copied")}
+              </span>
+            )}
           </Button>
         )}
       </dd>

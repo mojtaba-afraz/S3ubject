@@ -94,7 +94,10 @@ export function installMockBackend() {
             const dot = name.lastIndexOf(".");
             const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
             const folder = o.key.includes("/") ? o.key.split("/")[0] : "";
-            for (const [m, k] of [[by_ext, ext], [by_folder, folder]] as const) {
+            for (const [m, k] of [
+              [by_ext, ext],
+              [by_folder, folder],
+            ] as const) {
               m[k] ??= { objects: 0, bytes: 0 };
               m[k].objects++;
               m[k].bytes += o.size;
@@ -105,7 +108,10 @@ export function installMockBackend() {
             bytes: objs.reduce((n, o) => n + o.size, 0),
             by_ext,
             by_folder,
-            largest: [...objs].sort((a, b) => b.size - a.size).slice(0, 8).map((o) => ({ key: o.key, size: o.size })),
+            largest: [...objs]
+              .sort((a, b) => b.size - a.size)
+              .slice(0, 8)
+              .map((o) => ({ key: o.key, size: o.size })),
             continuation_token: second || all.length < 2 ? null : "half",
           };
         }

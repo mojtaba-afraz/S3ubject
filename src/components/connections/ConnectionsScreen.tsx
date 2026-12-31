@@ -113,9 +113,7 @@ function ConnectionCard({ conn }: { conn: Connection }) {
         </div>
       </div>
 
-      {status === "error" && (
-        <ErrorBlock className="mt-3" compact error={state?.error} onRetry={() => void loadBuckets(conn.id)} />
-      )}
+      {status === "error" && <ErrorBlock className="mt-3" compact error={state?.error} onRetry={() => void loadBuckets(conn.id)} />}
 
       {buckets && buckets.length > 0 && (
         <div className="mt-3">
@@ -133,9 +131,7 @@ function ConnectionCard({ conn }: { conn: Connection }) {
                 </button>
               </li>
             ))}
-            {buckets.length > 12 && (
-              <li className="flex h-7 items-center px-1 text-xs text-muted-foreground">+{buckets.length - 12}</li>
-            )}
+            {buckets.length > 12 && <li className="flex h-7 items-center px-1 text-xs text-muted-foreground">+{buckets.length - 12}</li>}
           </ul>
         </div>
       )}

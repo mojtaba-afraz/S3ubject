@@ -31,12 +31,54 @@ export interface Provider {
 
 export const PROVIDERS: Record<ProviderId, Provider> = {
   aws: { name: "AWS S3", abbr: "S3", color: "#E8890C", defaultRegion: "us-east-1", needsEndpoint: false, regionExample: "eu-central-1" },
-  r2: { name: "Cloudflare R2", abbr: "R2", color: "#F38020", defaultRegion: "auto", needsEndpoint: true, endpointExample: "https://<account-id>.r2.cloudflarestorage.com" },
-  b2: { name: "Backblaze B2", abbr: "B2", color: "#D9322A", defaultRegion: "us-west-004", needsEndpoint: true, endpointExample: "https://s3.us-west-004.backblazeb2.com" },
-  minio: { name: "MinIO", abbr: "MN", color: "#C72C48", defaultRegion: "us-east-1", needsEndpoint: true, endpointExample: "http://localhost:9000" },
-  do: { name: "DigitalOcean Spaces", abbr: "DO", color: "#0069FF", defaultRegion: "nyc3", needsEndpoint: true, endpointExample: "https://nyc3.digitaloceanspaces.com" },
-  wasabi: { name: "Wasabi", abbr: "WB", color: "#2E9D37", defaultRegion: "us-east-1", needsEndpoint: true, endpointExample: "https://s3.wasabisys.com" },
-  custom: { name: "Other S3-compatible", abbr: "S3", color: "#6B5BD6", defaultRegion: "us-east-1", needsEndpoint: true, endpointExample: "https://s3.example.com" },
+  r2: {
+    name: "Cloudflare R2",
+    abbr: "R2",
+    color: "#F38020",
+    defaultRegion: "auto",
+    needsEndpoint: true,
+    endpointExample: "https://<account-id>.r2.cloudflarestorage.com",
+  },
+  b2: {
+    name: "Backblaze B2",
+    abbr: "B2",
+    color: "#D9322A",
+    defaultRegion: "us-west-004",
+    needsEndpoint: true,
+    endpointExample: "https://s3.us-west-004.backblazeb2.com",
+  },
+  minio: {
+    name: "MinIO",
+    abbr: "MN",
+    color: "#C72C48",
+    defaultRegion: "us-east-1",
+    needsEndpoint: true,
+    endpointExample: "http://localhost:9000",
+  },
+  do: {
+    name: "DigitalOcean Spaces",
+    abbr: "DO",
+    color: "#0069FF",
+    defaultRegion: "nyc3",
+    needsEndpoint: true,
+    endpointExample: "https://nyc3.digitaloceanspaces.com",
+  },
+  wasabi: {
+    name: "Wasabi",
+    abbr: "WB",
+    color: "#2E9D37",
+    defaultRegion: "us-east-1",
+    needsEndpoint: true,
+    endpointExample: "https://s3.wasabisys.com",
+  },
+  custom: {
+    name: "Other S3-compatible",
+    abbr: "S3",
+    color: "#6B5BD6",
+    defaultRegion: "us-east-1",
+    needsEndpoint: true,
+    endpointExample: "https://s3.example.com",
+  },
 };
 
 export const PROVIDER_ORDER: ProviderId[] = ["aws", "r2", "b2", "minio", "do", "wasabi", "custom"];
@@ -54,7 +96,11 @@ export const FILE_TYPES: Record<FileTypeKey, FileTypeInfo> = {
   image: { exts: ["jpg", "jpeg", "png", "webp", "gif", "svg", "avif", "bmp", "ico", "heic"], icon: FileImage, tint: "text-violet-500" },
   video: { exts: ["mp4", "mov", "avi", "mkv", "webm", "m4v"], icon: FileVideo2, tint: "text-fuchsia-600" },
   audio: { exts: ["mp3", "wav", "flac", "ogg", "m4a", "aac"], icon: FileAudio2, tint: "text-pink-500" },
-  code: { exts: ["js", "ts", "jsx", "tsx", "css", "html", "py", "go", "rs", "java", "rb", "php", "sh", "yml", "yaml", "toml", "sql"], icon: FileCode2, tint: "text-teal-500" },
+  code: {
+    exts: ["js", "ts", "jsx", "tsx", "css", "html", "py", "go", "rs", "java", "rb", "php", "sh", "yml", "yaml", "toml", "sql"],
+    icon: FileCode2,
+    tint: "text-teal-500",
+  },
   json: { exts: ["json", "jsonl", "ndjson"], icon: FileJson2, tint: "text-lime-600" },
   text: { exts: ["md", "txt", "log", "xml", "ini", "env"], icon: FileText, tint: "text-sky-500" },
   sheet: { exts: ["csv", "tsv", "xlsx", "xls"], icon: FileSpreadsheet, tint: "text-emerald-600" },

@@ -6,7 +6,9 @@
 
 use std::time::{Duration, SystemTime};
 
-use aws_sigv4::http_request::{sign, PayloadChecksumKind, SignableBody, SignableRequest, SigningSettings};
+use aws_sigv4::http_request::{
+    sign, PayloadChecksumKind, SignableBody, SignableRequest, SigningSettings,
+};
 use aws_sigv4::sign::v4;
 use serde::Serialize;
 use serde_json::Value;
@@ -52,7 +54,13 @@ pub async fn server_capacity(connection: ConnectionRef) -> Option<ServerCapacity
         .build()
         .ok()?
         .into();
-    let signable = SignableRequest::new("GET", url.as_str(), std::iter::empty(), SignableBody::Bytes(&[])).ok()?;
+    let signable = SignableRequest::new(
+        "GET",
+        url.as_str(),
+        std::iter::empty(),
+        SignableBody::Bytes(&[]),
+    )
+    .ok()?;
     let (instructions, _) = sign(signable, &params).ok()?.into_parts();
 
     let mut request = reqwest::Client::builder()
@@ -77,7 +85,12 @@ fn capacity_from_info(info: &Value) -> Option<ServerCapacity> {
     let mut total: u64 = 0;
     let mut free: u64 = 0;
     for server in info.get("servers")?.as_array()? {
-        for drive in server.get("drives").and_then(Value::as_array).into_iter().flatten() {
+        for drive in server
+            .get("drives")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
             let state = drive.get("state").and_then(Value::as_str).unwrap_or("ok");
             if state != "ok" {
                 continue;
@@ -91,7 +104,10 @@ fn capacity_from_info(info: &Value) -> Option<ServerCapacity> {
     }
 
     let backend = info.get("backend");
-    let parity = backend.and_then(|b| b.get("standardSCParity")).and_then(Value::as_u64).unwrap_or(0);
+    let parity = backend
+        .and_then(|b| b.get("standardSCParity"))
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
     let per_set = backend
         .and_then(|b| b.get("totalDrivesPerSet"))
         .and_then(Value::as_array)
@@ -103,7 +119,10 @@ fn capacity_from_info(info: &Value) -> Option<ServerCapacity> {
         total = usable(total);
         free = usable(free);
     }
-    Some(ServerCapacity { total, free: free.min(total) })
+    Some(ServerCapacity {
+        total,
+        free: free.min(total),
+    })
 }
 
 #[cfg(test)]
@@ -114,7 +133,13 @@ mod tests {
     #[test]
     fn single_drive() {
         let info = json!({ "servers": [{ "drives": [{ "state": "ok", "totalspace": 100, "availspace": 40 }] }] });
-        assert_eq!(capacity_from_info(&info), Some(ServerCapacity { total: 100, free: 40 }));
+        assert_eq!(
+            capacity_from_info(&info),
+            Some(ServerCapacity {
+                total: 100,
+                free: 40
+            })
+        );
     }
 
     #[test]
@@ -124,7 +149,13 @@ mod tests {
             "servers": [{ "drives": [drive("ok"), drive("ok")] }, { "drives": [drive("ok"), drive("ok"), drive("offline")] }],
             "backend": { "standardSCParity": 2, "totalDrivesPerSet": [4] }
         });
-        assert_eq!(capacity_from_info(&info), Some(ServerCapacity { total: 2000, free: 1000 }));
+        assert_eq!(
+            capacity_from_info(&info),
+            Some(ServerCapacity {
+                total: 2000,
+                free: 1000
+            })
+        );
     }
 
     #[test]

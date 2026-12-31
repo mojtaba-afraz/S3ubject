@@ -93,13 +93,11 @@ export function ConnectionForm({
   };
 
   /** Typing in a field clears its error and any earlier test result. */
-  const edit =
-    (set: (v: string) => void, field?: keyof Errors) =>
-    (e: { target: { value: string } }) => {
-      set(e.target.value);
-      if (field && errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
-      setTestResult(null);
-    };
+  const edit = (set: (v: string) => void, field?: keyof Errors) => (e: { target: { value: string } }) => {
+    set(e.target.value);
+    if (field && errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
+    setTestResult(null);
+  };
 
   const validate = (): Errors => {
     const e: Errors = {};
@@ -303,7 +301,10 @@ export function ConnectionForm({
           </InputGroup>
         </Field>
       </div>
-      <p id={`${uid}-keys-note`} className={cn("-mt-2 flex items-start gap-1.5 text-xs", errors.keys ? "text-destructive" : "text-muted-foreground")}>
+      <p
+        id={`${uid}-keys-note`}
+        className={cn("-mt-2 flex items-start gap-1.5 text-xs", errors.keys ? "text-destructive" : "text-muted-foreground")}
+      >
         <KeyRound className="mt-px size-3.5 shrink-0" aria-hidden />
         {errors.keys ?? (editing ? t("form.keepKeys") : t("form.keychainNote"))}
       </p>
@@ -350,9 +351,7 @@ export function ConnectionForm({
             {t("form.testOk", { count: testResult.count })}
           </p>
         )}
-        {testResult && !testResult.ok && (
-          <ErrorBlock error={testResult.error} compact />
-        )}
+        {testResult && !testResult.ok && <ErrorBlock error={testResult.error} compact />}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t pt-4">

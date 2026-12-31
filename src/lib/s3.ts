@@ -77,11 +77,9 @@ export const credentials = {
   save: (connectionId: string, accessKey: string, secretKey: string) =>
     invoke<void>("save_credentials", { connectionId, accessKey, secretKey }),
 
-  remove: (connectionId: string) =>
-    invoke<void>("delete_credentials", { connectionId }),
+  remove: (connectionId: string) => invoke<void>("delete_credentials", { connectionId }),
 
-  exists: (connectionId: string) =>
-    invoke<boolean>("has_credentials", { connectionId }),
+  exists: (connectionId: string) => invoke<boolean>("has_credentials", { connectionId }),
 };
 
 export const s3 = {
@@ -96,15 +94,9 @@ export const s3 = {
       },
     }),
 
-  listBuckets: (conn: Connection) =>
-    call<BucketInfo[]>("list_buckets", { connection: toRef(conn) }),
+  listBuckets: (conn: Connection) => call<BucketInfo[]>("list_buckets", { connection: toRef(conn) }),
 
-  listObjects: (
-    conn: Connection,
-    bucket: string,
-    prefix?: string,
-    continuationToken?: string
-  ) =>
+  listObjects: (conn: Connection, bucket: string, prefix?: string, continuationToken?: string) =>
     call<ListObjectsResult>("list_objects", {
       connection: toRef(conn),
       bucket,
@@ -112,12 +104,7 @@ export const s3 = {
       continuationToken: continuationToken ?? null,
     }),
 
-  uploadObject: (
-    conn: Connection,
-    bucket: string,
-    key: string,
-    filePath: string
-  ) =>
+  uploadObject: (conn: Connection, bucket: string, key: string, filePath: string) =>
     call<string>("upload_object", {
       connection: toRef(conn),
       bucket,
@@ -125,14 +112,11 @@ export const s3 = {
       filePath,
     }),
 
-  deleteObject: (conn: Connection, bucket: string, key: string) =>
-    call<void>("delete_object", { connection: toRef(conn), bucket, key }),
+  deleteObject: (conn: Connection, bucket: string, key: string) => call<void>("delete_object", { connection: toRef(conn), bucket, key }),
 
-  createBucket: (conn: Connection, name: string) =>
-    call<void>("create_bucket", { connection: toRef(conn), name }),
+  createBucket: (conn: Connection, name: string) => call<void>("create_bucket", { connection: toRef(conn), name }),
 
-  createFolder: (conn: Connection, bucket: string, key: string) =>
-    call<void>("create_folder", { connection: toRef(conn), bucket, key }),
+  createFolder: (conn: Connection, bucket: string, key: string) => call<void>("create_folder", { connection: toRef(conn), bucket, key }),
 
   /** The start of an object as text, for the details panel. */
   previewText: (conn: Connection, bucket: string, key: string, maxBytes: number) =>
@@ -157,12 +141,7 @@ export const s3 = {
   objectsExist: (conn: Connection, bucket: string, keys: string[]) =>
     call<(boolean | null)[]>("objects_exist", { connection: toRef(conn), bucket, keys }),
 
-  getPresignedUrl: (
-    conn: Connection,
-    bucket: string,
-    key: string,
-    expiresInSeconds = 3600
-  ) =>
+  getPresignedUrl: (conn: Connection, bucket: string, key: string, expiresInSeconds = 3600) =>
     call<string>("get_presigned_url", {
       connection: toRef(conn),
       bucket,

@@ -359,12 +359,20 @@ pub async fn scan_usage(
             let e = part.by_ext.entry(ext).or_default();
             e.objects += 1;
             e.bytes += size;
-            let folder = key.split_once('/').map(|(f, _)| f.to_string()).unwrap_or_default();
+            let folder = key
+                .split_once('/')
+                .map(|(f, _)| f.to_string())
+                .unwrap_or_default();
             let f = part.by_folder.entry(folder).or_default();
             f.objects += 1;
             f.bytes += size;
-            if part.largest.len() < LARGEST_KEPT || part.largest.last().is_some_and(|l| size > l.size) {
-                part.largest.push(LargeObject { key: key.to_string(), size });
+            if part.largest.len() < LARGEST_KEPT
+                || part.largest.last().is_some_and(|l| size > l.size)
+            {
+                part.largest.push(LargeObject {
+                    key: key.to_string(),
+                    size,
+                });
                 part.largest.sort_by_key(|l| std::cmp::Reverse(l.size));
                 part.largest.truncate(LARGEST_KEPT);
             }

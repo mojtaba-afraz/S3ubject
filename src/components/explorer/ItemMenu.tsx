@@ -1,18 +1,8 @@
 import { useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Copy, ExternalLink, FolderOpen, Info, Link2, Trash2 } from "lucide-react";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu";
-import {
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { useStore } from "@/store";
 import { itemActions } from "./itemActions";
 import type { FileItem } from "@/types";
@@ -40,7 +30,13 @@ function useEntries(item: FileItem): Entry[] {
     "sep",
     many
       ? manyDelete
-      : { id: "del", icon: <Trash2 />, label: `${t("explorer.actions.delete")}…`, run: () => itemActions.askDelete(item), destructive: true },
+      : {
+          id: "del",
+          icon: <Trash2 />,
+          label: `${t("explorer.actions.delete")}…`,
+          run: () => itemActions.askDelete(item),
+          destructive: true,
+        },
   ];
 }
 

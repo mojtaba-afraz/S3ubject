@@ -112,7 +112,11 @@ function Overview({ scanned, total }: { scanned: BucketUsage[]; total: number })
         </div>
         <p className="text-sm text-muted-foreground tabular">
           {scanned.length
-            ? t("usage.summary", { files: t("usage.objects", { count: objects, objects: formatNumber(objects) }), count: scanned.length, total })
+            ? t("usage.summary", {
+                files: t("usage.objects", { count: objects, objects: formatNumber(objects) }),
+                count: scanned.length,
+                total,
+              })
             : t("usage.notScannedYet", { count: total })}
         </p>
       </div>
@@ -155,9 +159,7 @@ function ConnectionUsage({ conn }: { conn: Connection }) {
           <h2 id={`usage-${conn.id}`} className="truncate font-medium">
             {conn.name}
           </h2>
-          <p className="text-xs text-muted-foreground tabular">
-            {t("usage.bucketsScanned", { done: known.length, count: list.length })}
-          </p>
+          <p className="text-xs text-muted-foreground tabular">{t("usage.bucketsScanned", { done: known.length, count: list.length })}</p>
         </div>
         <span className="text-sm font-medium tabular">{known.length ? formatBytes(sum) : "—"}</span>
       </header>
@@ -347,14 +349,21 @@ function BucketRow({
               <RowStatus usage={usage} progress={progress} />
             </span>
           </span>
-          {expandable && <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden />}
+          {expandable && (
+            <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden />
+          )}
         </button>
         {running ? (
           <Button size="sm" variant="ghost" onClick={() => stop(conn.id, bucket)}>
             <Square className="fill-current" /> {t("usage.stop")}
           </Button>
         ) : (
-          <Button size="sm" variant="ghost" onClick={() => void scan(conn.id, bucket)} aria-label={t(usage ? "usage.rescanBucket" : "usage.scanBucket", { name: bucket })}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => void scan(conn.id, bucket)}
+            aria-label={t(usage ? "usage.rescanBucket" : "usage.scanBucket", { name: bucket })}
+          >
             <RefreshCw /> {usage ? t("usage.rescan") : t("usage.scan")}
           </Button>
         )}
@@ -423,7 +432,10 @@ function Breakdown({ conn, bucket, usage }: { conn: Connection; bucket: string; 
                     </span>
                   </span>
                   <span className="mt-1 block h-1 overflow-hidden rounded-full bg-muted" aria-hidden>
-                    <span className="block h-full rounded-full bg-primary/70" style={{ width: `${maxFolder ? Math.max(1.5, (f.bytes / maxFolder) * 100) : 0}%` }} />
+                    <span
+                      className="block h-full rounded-full bg-primary/70"
+                      style={{ width: `${maxFolder ? Math.max(1.5, (f.bytes / maxFolder) * 100) : 0}%` }}
+                    />
                   </span>
                 </button>
               </li>

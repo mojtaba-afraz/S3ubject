@@ -151,8 +151,7 @@ export const useStore = create<AppState>()(
       const conn = (id: string | null) => get().connections.find((c) => c.id === id);
 
       /** Clears everything that belongs to the folder being left. */
-      const leaveFolder = (patch: Partial<AppState>) =>
-        set({ ...patch, listing: EMPTY_LISTING, selected: [], search: "" });
+      const leaveFolder = (patch: Partial<AppState>) => set({ ...patch, listing: EMPTY_LISTING, selected: [], search: "" });
 
       return {
         onboarded: false,
@@ -232,9 +231,7 @@ export const useStore = create<AppState>()(
               connectionState,
               legacySecrets,
               manualBuckets,
-              ...(wasOpen
-                ? { selectedConnectionId: null, selectedBucket: null, path: [], listing: EMPTY_LISTING, selected: [] }
-                : {}),
+              ...(wasOpen ? { selectedConnectionId: null, selectedBucket: null, path: [], listing: EMPTY_LISTING, selected: [] } : {}),
             };
           });
         },
@@ -340,7 +337,12 @@ export const useStore = create<AppState>()(
             const seen = new Set(get().listing.items.map((i) => i.key));
             const more = toItems(result, prefix).filter((i) => !seen.has(i.key));
             set((s) => ({
-              listing: { ...s.listing, items: [...s.listing.items, ...more], nextToken: result.continuation_token ?? null, loadingMore: false },
+              listing: {
+                ...s.listing,
+                items: [...s.listing.items, ...more],
+                nextToken: result.continuation_token ?? null,
+                loadingMore: false,
+              },
             }));
           } catch (err) {
             if (request !== listingRequest) return;
@@ -369,8 +371,7 @@ export const useStore = create<AppState>()(
           }));
         },
 
-        setSort: (field) =>
-          set((s) => ({ sortField: field, sortDir: s.sortField === field && s.sortDir === "asc" ? "desc" : "asc" })),
+        setSort: (field) => set((s) => ({ sortField: field, sortDir: s.sortField === field && s.sortDir === "asc" ? "desc" : "asc" })),
         select: (selected) => set({ selected }),
       };
     },
@@ -408,7 +409,14 @@ export const useStore = create<AppState>()(
         onboarded: s.onboarded,
         welcomeNextStart: !!s.welcomeNextStart,
         manualBuckets: s.manualBuckets,
-        connections: s.connections.map(({ id, name, provider, region, endpoint, capacity }): Connection => ({ id, name, provider, region, endpoint, ...(capacity ? { capacity } : {}) })),
+        connections: s.connections.map(({ id, name, provider, region, endpoint, capacity }): Connection => ({
+          id,
+          name,
+          provider,
+          region,
+          endpoint,
+          ...(capacity ? { capacity } : {}),
+        })),
         legacySecrets: s.legacySecrets,
         theme: s.theme,
         accent: s.accent,

@@ -60,7 +60,8 @@ function useItemNavigation(items: FileItem[], columns: () => number) {
     anchor.current = i;
     if (name != null) select([items[i].key]);
     requestAnimationFrame(() => focusItem(i));
-  }, [items]); // only when a new listing arrives
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a new listing arrives
+  }, [items]);
 
   const openWithKeyboard = (item: FileItem) => {
     if (item.kind === "folder") focusAfterLoad = { name: null };
@@ -161,11 +162,7 @@ function SortHeader({ field, label, className }: { field: SortField; label: stri
   const setSort = useStore((s) => s.setSort);
   const active = sortField === field;
   return (
-    <div
-      role="columnheader"
-      aria-sort={active ? (sortDir === "asc" ? "ascending" : "descending") : "none"}
-      className={className}
-    >
+    <div role="columnheader" aria-sort={active ? (sortDir === "asc" ? "ascending" : "descending") : "none"} className={className}>
       <button
         type="button"
         onClick={() => setSort(field)}
@@ -175,7 +172,12 @@ function SortHeader({ field, label, className }: { field: SortField; label: stri
         )}
       >
         {label}
-        {active && (sortDir === "asc" ? <ArrowUp className="size-3" aria-label={t("explorer.columns.sortAsc")} /> : <ArrowDown className="size-3" aria-label={t("explorer.columns.sortDesc")} />)}
+        {active &&
+          (sortDir === "asc" ? (
+            <ArrowUp className="size-3" aria-label={t("explorer.columns.sortAsc")} />
+          ) : (
+            <ArrowDown className="size-3" aria-label={t("explorer.columns.sortDesc")} />
+          ))}
       </button>
     </div>
   );
@@ -219,7 +221,10 @@ export function FileList({ items }: { items: FileItem[] }) {
       onKeyDown={nav.onKeyDown}
       className="min-w-[480px] text-[13px]"
     >
-      <div role="row" className="sticky top-0 z-10 flex h-8 items-center gap-3 border-b bg-background/95 px-4 text-xs font-medium text-muted-foreground backdrop-blur">
+      <div
+        role="row"
+        className="sticky top-0 z-10 flex h-8 items-center gap-3 border-b bg-background/95 px-4 text-xs font-medium text-muted-foreground backdrop-blur"
+      >
         <SortHeader field="name" label={t("explorer.columns.name")} className="min-w-0 flex-1" />
         <SortHeader field="size" label={t("explorer.columns.size")} className="w-20 text-end" />
         <SortHeader field="modified" label={t("explorer.columns.modified")} className="w-32" />

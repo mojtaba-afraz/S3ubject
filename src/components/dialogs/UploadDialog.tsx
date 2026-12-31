@@ -10,14 +10,7 @@ import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FileTypeIcon } from "@/components/common/icons";
 import type { Connection } from "@/types";
 
@@ -97,7 +90,11 @@ export function UploadDialog() {
     const check = added.filter((a) => a.checking);
     if (!to || check.length === 0) return;
     const found = await s3
-      .objectsExist(to.conn, to.bucket, check.map((a) => to.prefix + a.name))
+      .objectsExist(
+        to.conn,
+        to.bucket,
+        check.map((a) => to.prefix + a.name)
+      )
       .catch(() => check.map(() => null));
     setRows((rs) =>
       rs.map((r) => {
@@ -171,7 +168,12 @@ export function UploadDialog() {
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="sm:max-w-lg" closeDisabled={busy} onInteractOutside={(e) => busy && e.preventDefault()} onEscapeKeyDown={(e) => busy && e.preventDefault()}>
+      <DialogContent
+        className="sm:max-w-lg"
+        closeDisabled={busy}
+        onInteractOutside={(e) => busy && e.preventDefault()}
+        onEscapeKeyDown={(e) => busy && e.preventDefault()}
+      >
         <DialogHeader>
           <DialogTitle>{t("dialogs.upload.title")}</DialogTitle>
           <DialogDescription className="break-all">{t("dialogs.upload.body", { location })}</DialogDescription>
@@ -204,8 +206,12 @@ export function UploadDialog() {
                       <>
                         {r.status === "failed" ? r.error : formatBytes(r.size)}
                         {r.status === "ready" && r.checking && <span> · {t("dialogs.upload.checking")}</span>}
-                        {r.status === "ready" && !r.checking && r.exists === true && <span className="text-warning"> · {t("dialogs.upload.exists")}</span>}
-                        {r.status === "ready" && !r.checking && r.exists === null && <span className="text-warning"> · {t("dialogs.upload.unknown")}</span>}
+                        {r.status === "ready" && !r.checking && r.exists === true && (
+                          <span className="text-warning"> · {t("dialogs.upload.exists")}</span>
+                        )}
+                        {r.status === "ready" && !r.checking && r.exists === null && (
+                          <span className="text-warning"> · {t("dialogs.upload.unknown")}</span>
+                        )}
                       </>
                     )}
                   </p>
@@ -265,7 +271,8 @@ export function UploadDialog() {
 
 function RowStatus({ status }: { status: Status }) {
   const { t } = useTranslation();
-  if (status === "uploading") return <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" aria-label={t("dialogs.upload.uploading")} />;
+  if (status === "uploading")
+    return <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" aria-label={t("dialogs.upload.uploading")} />;
   if (status === "done") return <CheckCircle2 className="size-4 shrink-0 text-success" aria-label={t("dialogs.upload.uploaded")} />;
   if (status === "failed") return <CircleAlert className="size-4 shrink-0 text-destructive" aria-label={t("dialogs.upload.failed")} />;
   if (status === "skipped") return <span className="text-xs text-muted-foreground">{t("dialogs.upload.skipped")}</span>;

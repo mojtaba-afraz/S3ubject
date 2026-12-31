@@ -111,12 +111,27 @@
 }
 
 /* Accent options (Settings → Appearance). White text on each passes 4.5:1. */
-[data-accent="violet"] { --brand: oklch(0.53 0.22 293); --brand-link: oklch(0.5 0.21 293); }
-[data-accent="emerald"] { --brand: oklch(0.52 0.13 160); --brand-link: oklch(0.48 0.12 160); }
-[data-accent="rose"] { --brand: oklch(0.56 0.21 14); --brand-link: oklch(0.52 0.2 14); }
-.dark[data-accent="violet"] { --brand-link: oklch(0.76 0.14 293); }
-.dark[data-accent="emerald"] { --brand-link: oklch(0.78 0.14 160); }
-.dark[data-accent="rose"] { --brand-link: oklch(0.76 0.15 14); }
+[data-accent="violet"] {
+  --brand: oklch(0.53 0.22 293);
+  --brand-link: oklch(0.5 0.21 293);
+}
+[data-accent="emerald"] {
+  --brand: oklch(0.52 0.13 160);
+  --brand-link: oklch(0.48 0.12 160);
+}
+[data-accent="rose"] {
+  --brand: oklch(0.56 0.21 14);
+  --brand-link: oklch(0.52 0.2 14);
+}
+.dark[data-accent="violet"] {
+  --brand-link: oklch(0.76 0.14 293);
+}
+.dark[data-accent="emerald"] {
+  --brand-link: oklch(0.78 0.14 160);
+}
+.dark[data-accent="rose"] {
+  --brand-link: oklch(0.76 0.15 14);
+}
 
 /*
  * Glass: only on macOS, where the window is transparent over the native
@@ -222,8 +237,6 @@
     -webkit-backdrop-filter: blur(24px) saturate(170%);
   }
 }
-
-
 
 /* Numbers in tables line up. */
 @utility tabular {

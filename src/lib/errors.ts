@@ -21,7 +21,10 @@ const RULES: Array<[RegExp, string]> = [
   [/BucketAlreadyExists|BucketAlreadyOwnedByYou/i, "errors.bucketTaken"],
   [/InvalidBucketName/i, "errors.bucketName"],
   [/BucketNotEmpty/i, "errors.bucketNotEmpty"],
-  [/dispatch failure|connection refused|dns error|failed to lookup|timed? ?out|Connection reset|io error|tcp connect/i, "errors.unreachable"],
+  [
+    /dispatch failure|connection refused|dns error|failed to lookup|timed? ?out|Connection reset|io error|tcp connect/i,
+    "errors.unreachable",
+  ],
   [/certificate|\btls\b|\bssl\b/i, "errors.tls"],
   [/NotImplemented|not implemented/i, "errors.notSupported"],
 ];
