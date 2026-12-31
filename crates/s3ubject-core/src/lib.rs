@@ -14,6 +14,7 @@ pub use capacity::ServerCapacity;
 pub use error::{Error, ErrorKind, Result};
 pub use objects::{
     BucketInfo, LargeObject, ListObjectsResult, ObjectInfo, TextPreview, UsageEntry, UsagePart,
+    MAX_PREVIEW_BYTES,
 };
 
 use aws_config::BehaviorVersion;

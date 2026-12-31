@@ -47,7 +47,11 @@ jobs:
       - run: mkdir -p dist
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
+      # The MinIO from docker-compose.yml, for the core's integration tests.
+      - run: docker compose up -d --wait
       - run: cargo test --workspace
+        env:
+          S3UBJECT_TEST_ENDPOINT: http://localhost:9000
       # The test run rewrites src/lib/bindings.ts from the Rust commands.
       - name: TypeScript bindings are up to date
         run: git diff --exit-code -- src/lib/bindings.ts

@@ -45,15 +45,19 @@ not cover still needs a check in `pnpm tauri dev`.
 
 ### A local S3 server (MinIO)
 
-To test against a real S3 API without a cloud account, run MinIO in Docker:
+To test against a real S3 API without a cloud account, start the MinIO in
+`docker-compose.yml`:
 
 ```bash
-docker run --rm -p 9000:9000 -p 9001:9001 -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin quay.io/minio/minio server /data --console-address ":9001"
+docker compose up -d
 ```
 
+If ports 9000 and 9001 are taken, pick others with `S3UBJECT_MINIO_PORT` and
+`S3UBJECT_MINIO_CONSOLE_PORT`.
+
 In S3ubject, add a connection with provider **MinIO**, endpoint `http://localhost:9000`,
-region `us-east-1`, and the user and password above as the access key and secret key. The
-MinIO console is at <http://localhost:9001>. These are throwaway local values: never use
+region `us-east-1`, access key `minioadmin` and secret key `minioadmin`. The MinIO console
+is at <http://localhost:9001>. These are throwaway local values: never use
 real keys in examples, issues or tests.
 
 ## Where things live
@@ -127,6 +131,16 @@ cargo clippy --workspace --all-targets -- -D warnings
 ```bash
 cargo test --workspace
 ```
+
+With the MinIO above running, the core's integration tests run every S3 operation against
+it (without the variable they are skipped):
+
+```bash
+S3UBJECT_TEST_ENDPOINT=http://localhost:9000 cargo test -p s3ubject-core --test minio
+```
+
+`cargo test` also rewrites `src/lib/bindings.ts` from the Rust commands. Commit it with
+any command change; CI fails if it is out of date.
 
 `pnpm format` and `cargo fmt --all` fix formatting for you.
 
