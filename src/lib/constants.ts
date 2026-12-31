@@ -52,7 +52,7 @@ interface FileTypeInfo {
 
 export const FILE_TYPES: Record<FileTypeKey, FileTypeInfo> = {
   image: { exts: ["jpg", "jpeg", "png", "webp", "gif", "svg", "avif", "bmp", "ico", "heic"], icon: FileImage, tint: "text-violet-500" },
-  video: { exts: ["mp4", "mov", "avi", "mkv", "webm", "m4v"], icon: FileVideo2, tint: "text-indigo-500" },
+  video: { exts: ["mp4", "mov", "avi", "mkv", "webm", "m4v"], icon: FileVideo2, tint: "text-fuchsia-600" },
   audio: { exts: ["mp3", "wav", "flac", "ogg", "m4a", "aac"], icon: FileAudio2, tint: "text-pink-500" },
   code: { exts: ["js", "ts", "jsx", "tsx", "css", "html", "py", "go", "rs", "java", "rb", "php", "sh", "yml", "yaml", "toml", "sql"], icon: FileCode2, tint: "text-teal-500" },
   json: { exts: ["json", "jsonl", "ndjson"], icon: FileJson2, tint: "text-lime-600" },

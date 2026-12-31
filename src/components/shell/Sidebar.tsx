@@ -11,6 +11,7 @@ import {
   Settings,
   Trash2,
   RefreshCw,
+ChartPie,
 } from "lucide-react";
 import { useStore } from "@/store";
 import { actions } from "@/lib/actions";
@@ -79,6 +80,7 @@ export function Sidebar() {
 
       <nav aria-label={t("nav.app")} className="space-y-0.5 border-t p-2">
         <NavItem screen="connections" current={screen} icon={<PlugZap />} label={t("nav.connections")} />
+        <NavItem screen="usage" current={screen} icon={<ChartPie />} label={t("nav.usage")} />
         <NavItem screen="settings" current={screen} icon={<Settings />} label={t("nav.settings")} />
         <button
           type="button"

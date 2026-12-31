@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import { FolderOpen, Loader2, PlugZap, Plus, SearchX, Upload } from "lucide-react";
 import { useStore, visibleItems, prefixOf } from "@/store";
 import { actions } from "@/lib/actions";
-import { formatDate } from "@/lib/format";
+import { formatBytes, formatDate } from "@/lib/format";
+import { useUsage, usageKey } from "@/store/usage";
 import { friendlyError } from "@/lib/errors";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -114,7 +115,7 @@ function ChooseBucket() {
                   <span className="block truncate font-medium" dir="auto">
                     {b.name}
                   </span>
-                  {b.created && <span className="block text-xs text-muted-foreground tabular">{formatDate(b.created)}</span>}
+                  <BucketMeta connId={conn.id} name={b.name} created={b.created} />
                 </span>
               </button>
             </li>
@@ -122,6 +123,17 @@ function ChooseBucket() {
         </ul>
       )}
     </div>
+  );
+}
+
+/** Creation date, plus the size from the last usage scan when there is one. */
+function BucketMeta({ connId, name, created }: { connId: string; name: string; created?: number | null }) {
+  const u = useUsage((s) => s.usage[usageKey(connId, name)]);
+  if (!created && !u) return null;
+  return (
+    <span className="block text-xs text-muted-foreground tabular">
+      {[u ? formatBytes(u.bytes) : null, created ? formatDate(created) : null].filter(Boolean).join(" · ")}
+    </span>
   );
 }
 

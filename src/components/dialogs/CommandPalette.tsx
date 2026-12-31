@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { FolderPlus, Keyboard, LayoutGrid, PlugZap, Plus, RefreshCw, Search, Settings, Upload, HardDrive } from "lucide-react";
+import { FolderPlus, Keyboard, LayoutGrid, PlugZap, Plus, RefreshCw, Search, Settings, Upload, HardDrive, ChartPie } from "lucide-react";
 import { useStore } from "@/store";
 import { actions } from "@/lib/actions";
 import { modKey, isMac } from "@/lib/platform";
@@ -89,6 +89,9 @@ export function CommandPalette() {
             </CommandItem>
             <CommandItem onSelect={run(() => actions.go("connections"))}>
               <PlugZap /> {t("nav.connections")}
+            </CommandItem>
+            <CommandItem onSelect={run(() => actions.go("usage"))}>
+              <ChartPie /> {t("nav.usage")}
             </CommandItem>
             <CommandItem onSelect={run(() => actions.go("settings"))}>
               <Settings /> {t("nav.settings")}

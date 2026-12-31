@@ -55,3 +55,30 @@ export function parseTime(value: string | null | undefined): number | null {
   const ms = Date.parse(value);
   return Number.isNaN(ms) ? null : ms;
 }
+
+/** "5 minutes ago" in the active language. */
+export function formatAgo(ms: number): string {
+  const rtf = new Intl.RelativeTimeFormat(i18n.language, { numeric: "auto" });
+  const s = Math.round((ms - Date.now()) / 1000);
+  const steps: Array<[Intl.RelativeTimeFormatUnit, number]> = [
+    ["second", 60],
+    ["minute", 60],
+    ["hour", 24],
+    ["day", 30],
+    ["month", 12],
+  ];
+  let v = s;
+  for (const [unit, size] of steps) {
+    if (Math.abs(v) < size) return unit === "second" ? rtf.format(0, "second") : rtf.format(v, unit);
+    v = Math.round(v / size);
+  }
+  return rtf.format(v, "year");
+}
+
+/** A share as "42%" ("<1%" for a sliver) in the active language. */
+export function formatShare(part: number, total: number): string {
+  if (total <= 0) return "—";
+  const r = part / total;
+  if (r > 0 && r < 0.01) return `<${new Intl.NumberFormat(i18n.language, { style: "percent" }).format(0.01)}`;
+  return new Intl.NumberFormat(i18n.language, { style: "percent", maximumFractionDigits: 0 }).format(r);
+}

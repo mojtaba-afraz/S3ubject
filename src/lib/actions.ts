@@ -1,3 +1,4 @@
+import type { Screen } from "@/types";
 import { useStore } from "@/store";
 
 /**
@@ -40,5 +41,5 @@ export const actions = {
   setView: (viewMode: "list" | "grid") => st().set({ viewMode }),
   palette: () => st().set({ showPalette: true }),
   shortcuts: () => st().set({ showShortcuts: true }),
-  go: (screen: "explorer" | "connections" | "settings") => st().set({ screen }),
+  go: (screen: Screen) => st().set({ screen }),
 };

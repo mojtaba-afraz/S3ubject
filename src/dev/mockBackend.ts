@@ -80,6 +80,35 @@ export function installMockBackend() {
           return { text: `# ${args.key}\n\nSample text preview from the mock backend.\n`, truncated: false };
         case "file_sizes":
           return (args.paths as unknown as string[]).map((p) => ({ size: p.endsWith("/") ? null : 12_345, dir: p.endsWith("/") }));
+        case "scan_usage": {
+          // Two stretches, so the progress line shows up.
+          const all = (buckets[args.bucket] ?? []).filter((o) => !o.key.endsWith("/"));
+          const half = Math.ceil(all.length / 2);
+          const second = args.continuationToken === "half";
+          const objs = second ? all.slice(half) : all.slice(0, half);
+          await wait(700);
+          const by_ext: Record<string, { objects: number; bytes: number }> = {};
+          const by_folder: Record<string, { objects: number; bytes: number }> = {};
+          for (const o of objs) {
+            const name = o.key.split("/").pop() ?? o.key;
+            const dot = name.lastIndexOf(".");
+            const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
+            const folder = o.key.includes("/") ? o.key.split("/")[0] : "";
+            for (const [m, k] of [[by_ext, ext], [by_folder, folder]] as const) {
+              m[k] ??= { objects: 0, bytes: 0 };
+              m[k].objects++;
+              m[k].bytes += o.size;
+            }
+          }
+          return {
+            objects: objs.length,
+            bytes: objs.reduce((n, o) => n + o.size, 0),
+            by_ext,
+            by_folder,
+            largest: [...objs].sort((a, b) => b.size - a.size).slice(0, 8).map((o) => ({ key: o.key, size: o.size })),
+            continuation_token: second || all.length < 2 ? null : "half",
+          };
+        }
         case "objects_exist":
           return (args.keys as unknown as string[]).map((k) => (buckets[args.bucket] ?? []).some((o) => o.key === k));
         case "plugin:app|version":

@@ -11,6 +11,7 @@ import { StatusBar } from "@/components/shell/StatusBar";
 import { FileExplorer } from "@/components/explorer/FileExplorer";
 import { ConnectionsScreen } from "@/components/connections/ConnectionsScreen";
 import { SettingsScreen } from "@/components/settings/SettingsScreen";
+import { UsageScreen } from "@/components/usage/UsageScreen";
 import { Onboarding } from "@/components/onboarding/Onboarding";
 import { Tour } from "@/components/onboarding/Tour";
 import { Dialogs } from "@/components/dialogs/Dialogs";
@@ -51,6 +52,7 @@ export default function App() {
                 <ErrorBoundary key={screen}>
                   {screen === "explorer" && <FileExplorer />}
                   {screen === "connections" && <ConnectionsScreen />}
+                  {screen === "usage" && <UsageScreen />}
                   {screen === "settings" && <SettingsScreen />}
                 </ErrorBoundary>
                 <StatusBar />

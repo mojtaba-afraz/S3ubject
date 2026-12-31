@@ -286,6 +286,91 @@ pub async fn get_presigned_url(
     Ok(presigned.uri().to_string())
 }
 
+/// One object counted by a usage scan.
+#[derive(Debug, Default, Serialize)]
+pub struct UsageEntry {
+    pub objects: u64,
+    pub bytes: u64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct LargeObject {
+    pub key: String,
+    pub size: u64,
+}
+
+/// Totals for one stretch of a bucket. The frontend adds the stretches up,
+/// so a scan can show progress and be stopped at any point.
+#[derive(Debug, Default, Serialize)]
+pub struct UsagePart {
+    pub objects: u64,
+    pub bytes: u64,
+    /// By lower-case file extension ("" for none).
+    pub by_ext: std::collections::HashMap<String, UsageEntry>,
+    /// By top-level folder ("" for files at the bucket root).
+    pub by_folder: std::collections::HashMap<String, UsageEntry>,
+    /// The biggest objects seen in this stretch.
+    pub largest: Vec<LargeObject>,
+    /// Set while there is more to scan.
+    pub continuation_token: Option<String>,
+}
+
+const LARGEST_KEPT: usize = 8;
+
+/// Counts up to `max_pages` pages (1000 objects each) of a bucket, all
+/// folders included, and returns only totals: no object list crosses over.
+#[tauri::command]
+pub async fn scan_usage(
+    connection: ConnectionRef,
+    bucket: String,
+    continuation_token: Option<String>,
+    max_pages: Option<u32>,
+) -> Result<UsagePart, String> {
+    let client = client_for(&connection).await?;
+    let mut part = UsagePart::default();
+    let mut token = continuation_token;
+    for _ in 0..max_pages.unwrap_or(10).max(1) {
+        let mut req = client.list_objects_v2().bucket(&bucket);
+        if let Some(t) = token.take() {
+            req = req.continuation_token(t);
+        }
+        let response = req.send().await.map_err(describe)?;
+        for o in response.contents() {
+            let key = o.key().unwrap_or_default();
+            let size = o.size().unwrap_or(0).max(0) as u64;
+            // "folder/" placeholders hold nothing.
+            if key.ends_with('/') && size == 0 {
+                continue;
+            }
+            part.objects += 1;
+            part.bytes += size;
+            let name = key.rsplit('/').next().unwrap_or(key);
+            let ext = match name.rfind('.') {
+                Some(i) if i > 0 => name[i + 1..].to_lowercase(),
+                _ => String::new(),
+            };
+            let e = part.by_ext.entry(ext).or_default();
+            e.objects += 1;
+            e.bytes += size;
+            let folder = key.split_once('/').map(|(f, _)| f.to_string()).unwrap_or_default();
+            let f = part.by_folder.entry(folder).or_default();
+            f.objects += 1;
+            f.bytes += size;
+            if part.largest.len() < LARGEST_KEPT || part.largest.last().is_some_and(|l| size > l.size) {
+                part.largest.push(LargeObject { key: key.to_string(), size });
+                part.largest.sort_by_key(|l| std::cmp::Reverse(l.size));
+                part.largest.truncate(LARGEST_KEPT);
+            }
+        }
+        token = response.next_continuation_token().map(|s| s.to_string());
+        if token.is_none() {
+            break;
+        }
+    }
+    part.continuation_token = token;
+    Ok(part)
+}
+
 /// A local file picked or dropped for upload.
 #[derive(Debug, Serialize)]
 pub struct LocalFile {

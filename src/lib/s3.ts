@@ -35,6 +35,17 @@ export interface ListObjectsResult {
   continuation_token?: string;
 }
 
+export interface UsageEntry {
+  objects: number;
+  bytes: number;
+}
+export interface UsagePart extends UsageEntry {
+  by_ext: Record<string, UsageEntry>;
+  by_folder: Record<string, UsageEntry>;
+  largest: { key: string; size: number }[];
+  continuation_token: string | null;
+}
+
 function toRef(conn: Connection): ConnectionRef {
   return {
     id: conn.id,
@@ -129,6 +140,10 @@ export const s3 = {
 
   /** Local files picked for upload: size (null when unreadable) and whether it is a folder. */
   fileSizes: (paths: string[]) => invoke<{ size: number | null; dir: boolean }[]>("file_sizes", { paths }),
+
+  /** Totals for the next stretch of a bucket (up to maxPages × 1000 objects). */
+  scanUsage: (conn: Connection, bucket: string, continuationToken: string | null, maxPages = 10) =>
+    call<UsagePart>("scan_usage", { connection: toRef(conn), bucket, continuationToken, maxPages }),
 
   /** Whether each key already exists (asks the server); null = couldn't check. */
   objectsExist: (conn: Connection, bucket: string, keys: string[]) =>

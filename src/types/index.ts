@@ -38,7 +38,7 @@ export interface FileItem {
   storageClass?: string;
 }
 
-export type Screen = "explorer" | "connections" | "settings";
+export type Screen = "explorer" | "connections" | "usage" | "settings";
 export type SortField = "name" | "size" | "modified";
 export type SortDir = "asc" | "desc";
 export type ViewMode = "list" | "grid";

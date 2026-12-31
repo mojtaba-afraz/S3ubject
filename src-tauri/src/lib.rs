@@ -19,6 +19,7 @@ pub fn run() {
             commands::create_folder,
             commands::file_sizes,
             commands::objects_exist,
+            commands::scan_usage,
             commands::preview_object_text,
             credentials::save_credentials,
             credentials::delete_credentials,

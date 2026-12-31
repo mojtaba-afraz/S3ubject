@@ -35,7 +35,8 @@
     "remove": "Remove connection",
     "openByName": "Open a bucket by name…",
     "sidebar": "Sidebar",
-    "app": "App"
+    "app": "App",
+    "usage": "Storage usage"
   },
   "status": {
     "connected": "Connected",
@@ -353,5 +354,50 @@
     "notSupported": "This provider doesn't support this action.",
     "migrateKeys": "Saved keys couldn't be moved to the system keychain. They stay where they were, and S3ubject tries again next time.",
     "notFound": "The server answered “not found”. Check the endpoint address, or the item may be gone."
+  },
+  "usage": {
+    "title": "Storage usage",
+    "scanAll": "Count all buckets",
+    "rescanAll": "Count all again",
+    "scan": "Count",
+    "rescan": "Count again",
+    "stop": "Stop",
+    "scanBucket": "Count what is in {{name, bidi}}",
+    "rescanBucket": "Count {{name, bidi}} again",
+    "noConnections": "Add a connection to see how much it holds.",
+    "total": "Used in counted buckets",
+    "summary_one": "{{files}} in {{count}} of {{total}} buckets",
+    "summary_other": "{{files}} in {{count}} of {{total}} buckets",
+    "notScannedYet_one": "{{count}} bucket not counted yet",
+    "notScannedYet_other": "{{count}} buckets not counted yet",
+    "bucketsScanned_one": "{{done}} of {{count}} bucket counted",
+    "bucketsScanned_other": "{{done}} of {{count}} buckets counted",
+    "notScanned": "Not counted yet",
+    "counting": "Counting… {{objects}} files so far",
+    "objects_one": "{{objects}} file",
+    "objects_other": "{{objects}} files",
+    "stopped": "stopped early, so at least this much",
+    "failed": "Couldn't count {{name, bidi}}",
+    "failedShort": "Couldn't count — try again",
+    "folders": "Biggest folders",
+    "rootFiles": "Files at the top level",
+    "largest": "Biggest files",
+    "extensions": "By extension",
+    "noExt": "no extension",
+    "inBucket": "in this bucket",
+    "chartLabel": "Space used by file type, {{size}} in total",
+    "note": "Counting lists every file in a bucket, so a very large bucket takes a while and makes many list requests to your provider. Only the totals are kept on this computer.",
+    "types": {
+      "image": "Images",
+      "video": "Video",
+      "audio": "Audio",
+      "code": "Code",
+      "json": "JSON",
+      "text": "Text",
+      "sheet": "Spreadsheets",
+      "archive": "Archives",
+      "pdf": "PDF",
+      "other": "Other"
+    }
   }
 }
