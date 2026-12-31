@@ -5,6 +5,9 @@
 //! never sent back to the frontend.
 
 use s3ubject_core::{Error, ErrorKind, Keys};
+use tauri::State;
+
+use crate::clients::ClientCache;
 
 /// Keychain "service" name; one entry per connection, keyed by its id.
 /// Each entry holds the connection's [`Keys`] as JSON.
@@ -66,6 +69,7 @@ pub async fn load(connection_id: &str) -> Result<Keys, Error> {
 
 #[tauri::command]
 pub async fn save_credentials(
+    clients: State<'_, ClientCache>,
     connection_id: String,
     access_key: String,
     secret_key: String,
@@ -77,6 +81,7 @@ pub async fn save_credentials(
             "Access key and secret key are required.",
         ));
     }
+    clients.forget(&connection_id);
     blocking(move || {
         let raw = serde_json::to_string(&keys).map_err(Error::other)?;
         entry(&connection_id)?.set_password(&raw).map_err(describe)
@@ -86,7 +91,11 @@ pub async fn save_credentials(
 
 /// Deleting keys that were never saved is not an error.
 #[tauri::command]
-pub async fn delete_credentials(connection_id: String) -> Result<(), Error> {
+pub async fn delete_credentials(
+    clients: State<'_, ClientCache>,
+    connection_id: String,
+) -> Result<(), Error> {
+    clients.forget(&connection_id);
     blocking(move || match entry(&connection_id)?.delete_credential() {
         Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
         Err(e) => Err(describe(e)),

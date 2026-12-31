@@ -37,8 +37,9 @@ export const commands = {
 	 */
 	previewObjectText: (connection: ConnectionRef, bucket: string, key: string, maxBytes: number, options?: InvokeOptions) => __TAURI_INVOKE<TextPreview>("preview_object_text", { connection, bucket, key, maxBytes }, options),
 	/**
-	 * A MinIO server's drive space. Never an error: `None` means the server
-	 * did not say.
+	 * A MinIO server's drive space. Never fails: `None` means the server did
+	 * not say. (A `Result` only because commands that take app state must
+	 * return one.)
 	 */
 	serverCapacity: (connection: ConnectionRef, options?: InvokeOptions) => __TAURI_INVOKE<ServerCapacity | null>("server_capacity", { connection }, options),
 	saveCredentials: (connectionId: string, accessKey: string, secretKey: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_credentials", { connectionId, accessKey, secretKey }, options),

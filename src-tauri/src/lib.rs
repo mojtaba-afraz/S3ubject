@@ -1,3 +1,4 @@
+mod clients;
 mod commands;
 mod credentials;
 
@@ -41,6 +42,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
+        .manage(clients::ClientCache::default())
         .invoke_handler(specta.invoke_handler())
         .setup(|app| {
             // Debug builds: S3UBJECT_DEVTOOLS=1 opens the web inspector at start.
