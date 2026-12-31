@@ -120,7 +120,9 @@
       "label": "Open a bucket by name",
       "help": "Keys limited to certain buckets can't list them. If you know the name, type it here.",
       "open": "Open"
-    }
+    },
+    "savedBuckets": "Opened before",
+    "forgetBucket": "Forget {{name, bidi}}"
   },
   "details": {
     "title": "Details",

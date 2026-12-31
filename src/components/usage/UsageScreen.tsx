@@ -13,6 +13,11 @@ import { BucketIcon, ProviderBadge } from "@/components/common/icons";
 import { PageHeader } from "@/components/shell/PageHeader";
 import type { Connection } from "@/types";
 
+/** The listed buckets, or (when listing is denied) the ones saved by name. */
+function bucketNames(listed: { name: string }[] | undefined, saved: string[] | undefined): string[] {
+  return listed?.map((b) => b.name) ?? saved ?? [];
+}
+
 type TypeSlice = { type: FileTypeKey; bytes: number; objects: number };
 
 /** Biggest first; empty types left out. */
@@ -39,11 +44,15 @@ export function UsageScreen() {
   const { t } = useTranslation();
   const connections = useStore((s) => s.connections);
   const buckets = useStore((s) => s.buckets);
+  const connectionState = useStore((s) => s.connectionState);
+  const manual = useStore((s) => s.manualBuckets);
   const usage = useUsage((s) => s.usage);
   const scans = useUsage((s) => s.scans);
   const scan = useUsage((s) => s.scan);
 
-  const all = connections.flatMap((c) => (buckets[c.id] ?? []).map((b) => ({ conn: c, bucket: b.name })));
+  const all = connections.flatMap((c) =>
+    bucketNames(buckets[c.id], connectionState[c.id]?.status === "error" ? manual[c.id] : undefined).map((bucket) => ({ conn: c, bucket }))
+  );
   const scanned = all.map((x) => usage[usageKey(x.conn.id, x.bucket)]).filter(Boolean) as BucketUsage[];
   const running = Object.values(scans).some((s) => s.status === "running");
 
@@ -122,11 +131,13 @@ function ConnectionUsage({ conn }: { conn: Connection }) {
   const buckets = useStore((s) => s.buckets[conn.id]);
   const state = useStore((s) => s.connectionState[conn.id]);
   const loadBuckets = useStore((s) => s.loadBuckets);
+  const saved = useStore((s) => s.manualBuckets[conn.id]);
   const usage = useUsage((s) => s.usage);
   const [open, setOpen] = useState<string | null>(null);
 
-  const list = buckets ?? [];
-  const results = list.map((b) => usage[usageKey(conn.id, b.name)]);
+  const denied = state?.status === "error";
+  const list = bucketNames(buckets, denied ? saved : undefined);
+  const results = list.map((b) => usage[usageKey(conn.id, b)]);
   const max = Math.max(0, ...results.map((u) => u?.bytes ?? 0));
   const known = results.filter(Boolean) as BucketUsage[];
   const sum = known.reduce((n, u) => n + u.bytes, 0);
@@ -146,11 +157,12 @@ function ConnectionUsage({ conn }: { conn: Connection }) {
         <span className="text-sm font-medium tabular">{known.length ? formatBytes(sum) : "—"}</span>
       </header>
 
-      {state?.status === "error" ? (
+      {denied && (
         <div className="p-4">
           <ErrorBlock error={state.error} title={t("nav.bucketsFailed")} onRetry={() => void loadBuckets(conn.id)} compact />
         </div>
-      ) : !buckets ? (
+      )}
+      {denied && list.length === 0 ? null : !buckets && !denied ? (
         <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
           <Loader2 className="size-4 animate-spin" aria-hidden /> {t("nav.loadingBuckets")}
         </p>
@@ -160,13 +172,13 @@ function ConnectionUsage({ conn }: { conn: Connection }) {
         <ul className="divide-y">
           {list.map((b, i) => (
             <BucketRow
-              key={b.name}
+              key={b}
               conn={conn}
-              bucket={b.name}
+              bucket={b}
               usage={results[i]}
               max={max}
-              open={open === b.name}
-              onToggle={() => setOpen(open === b.name ? null : b.name)}
+              open={open === b}
+              onToggle={() => setOpen(open === b ? null : b)}
             />
           ))}
         </ul>

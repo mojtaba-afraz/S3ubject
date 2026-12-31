@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FolderOpen, Loader2, PlugZap, Plus, SearchX, Upload } from "lucide-react";
+import { FolderOpen, Loader2, PlugZap, Plus, SearchX, Upload, X } from "lucide-react";
 import { useStore, visibleItems, prefixOf } from "@/store";
 import { actions } from "@/lib/actions";
 import { formatBytes, formatDate } from "@/lib/format";
@@ -85,7 +85,8 @@ function ChooseBucket() {
       {state?.status === "error" ? (
         <div className="space-y-4">
           <ErrorBlock error={state.error} title={t("nav.bucketsFailed")} onRetry={() => void loadBuckets(conn.id)} />
-          <OpenByName onOpen={(name) => openBucket(conn.id, name)} />
+          <SavedBuckets connId={conn.id} />
+          <OpenByName onOpen={(name) => openByName(conn.id, name)} />
         </div>
       ) : !buckets ? (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
@@ -123,6 +124,67 @@ function ChooseBucket() {
         </ul>
       )}
     </div>
+  );
+}
+
+/**
+ * Opens a typed bucket name and saves it on the connection once its listing
+ * loads, so a typo is not kept.
+ */
+function openByName(connId: string, name: string) {
+  const s = useStore.getState();
+  s.openBucket(connId, name);
+  const unsub = useStore.subscribe((now) => {
+    if (now.selectedConnectionId !== connId || now.selectedBucket !== name) return unsub();
+    if (now.listing.loading) return;
+    unsub();
+    if (!now.listing.error) now.rememberBucket(connId, name);
+  });
+}
+
+/** Buckets saved from "Open a bucket by name", for keys that can't list them. */
+function SavedBuckets({ connId }: { connId: string }) {
+  const { t } = useTranslation();
+  const saved = useStore((s) => s.manualBuckets[connId]);
+  const openBucket = useStore((s) => s.openBucket);
+  const forget = useStore((s) => s.forgetBucket);
+  if (!saved?.length) return null;
+  return (
+    <section aria-labelledby={`saved-${connId}`}>
+      <h2 id={`saved-${connId}`} className="mb-2 text-sm font-medium">
+        {t("explorer.savedBuckets")}
+      </h2>
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
+        {saved.map((name) => (
+          <li key={name} className="group relative">
+            <button
+              type="button"
+              onClick={() => openBucket(connId, name)}
+              className="flex w-full items-center gap-3 rounded-lg border bg-card p-3 pe-10 text-start transition-colors hover:border-ring/50 hover:bg-accent"
+            >
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-link">
+                <BucketIcon className="size-5" />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate font-medium" dir="auto">
+                  {name}
+                </span>
+                <BucketMeta connId={connId} name={name} />
+              </span>
+            </button>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              className="absolute top-1/2 end-2 -translate-y-1/2"
+              onClick={() => forget(connId, name)}
+              aria-label={t("explorer.forgetBucket", { name })}
+            >
+              <X />
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

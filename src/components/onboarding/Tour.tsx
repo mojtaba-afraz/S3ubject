@@ -98,7 +98,7 @@ export function Tour() {
         onClick={(e) => e.stopPropagation()}
         aria-labelledby="tour-title"
         aria-describedby="tour-body"
-        className="absolute rounded-xl border bg-popover p-4 text-popover-foreground shadow-2xl"
+        className="absolute rounded-xl border bg-dialog p-4 text-popover-foreground shadow-2xl"
         style={{ left, top, width: CARD_W }}
       >
         <p className="mb-1 text-xs text-muted-foreground tabular">{t("tour.step", { current: (step ?? 0) + 1, total: STEPS.length })}</p>

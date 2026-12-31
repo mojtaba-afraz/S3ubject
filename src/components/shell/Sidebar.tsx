@@ -119,6 +119,7 @@ function ConnectionNode({ conn }: { conn: Connection }) {
   const expanded = useStore((s) => !!s.expanded[conn.id]);
   const state = useStore((s) => s.connectionState[conn.id]);
   const buckets = useStore((s) => s.buckets[conn.id]);
+  const saved = useStore((s) => s.manualBuckets[conn.id]);
   const toggleExpanded = useStore((s) => s.toggleExpanded);
   const loadBuckets = useStore((s) => s.loadBuckets);
   const status = state?.status ?? "idle";
@@ -210,6 +211,8 @@ function ConnectionNode({ conn }: { conn: Connection }) {
           {buckets?.map((b) => (
             <BucketNode key={b.name} connId={conn.id} name={b.name} />
           ))}
+          {/* Opened by name: shown when these keys can't list buckets. */}
+          {status === "error" && saved?.map((name) => <BucketNode key={`saved-${name}`} connId={conn.id} name={name} />)}
         </ul>
       )}
     </li>

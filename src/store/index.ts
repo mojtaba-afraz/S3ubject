@@ -42,6 +42,11 @@ interface AppState {
   onboarded: boolean;
   /** Settings → "Show it again": show the welcome screen at the next start. */
   welcomeNextStart: boolean;
+  /**
+   * Buckets opened by name, per connection: for keys that can't list
+   * buckets, these are the only way back in.
+   */
+  manualBuckets: Record<string, string[]>;
   connections: Connection[];
   legacySecrets: LegacySecrets;
   theme: ThemeMode;
@@ -83,6 +88,8 @@ interface AppState {
 
   saveConnection: (conn: Connection) => void;
   removeConnection: (id: string) => Promise<void>;
+  rememberBucket: (connId: string, name: string) => void;
+  forgetBucket: (connId: string, name: string) => void;
   loadBuckets: (connId: string) => Promise<boolean>;
   toggleExpanded: (connId: string) => void;
   createBucket: (connId: string, name: string) => Promise<void>;
@@ -150,6 +157,7 @@ export const useStore = create<AppState>()(
       return {
         onboarded: false,
         welcomeNextStart: false,
+        manualBuckets: {},
         connections: [],
         legacySecrets: {},
         theme: "system",
@@ -194,6 +202,18 @@ export const useStore = create<AppState>()(
             };
           }),
 
+        rememberBucket: (connId, name) =>
+          set((s) => {
+            const list = s.manualBuckets[connId] ?? [];
+            if (list.includes(name)) return {};
+            return { manualBuckets: { ...s.manualBuckets, [connId]: [...list, name].sort() } };
+          }),
+
+        forgetBucket: (connId, name) =>
+          set((s) => ({
+            manualBuckets: { ...s.manualBuckets, [connId]: (s.manualBuckets[connId] ?? []).filter((b) => b !== name) },
+          })),
+
         removeConnection: async (id) => {
           try {
             await credentials.remove(id);
@@ -204,12 +224,14 @@ export const useStore = create<AppState>()(
             const { [id]: _b, ...buckets } = s.buckets;
             const { [id]: _c, ...connectionState } = s.connectionState;
             const { [id]: _l, ...legacySecrets } = s.legacySecrets;
+            const { [id]: _m, ...manualBuckets } = s.manualBuckets;
             const wasOpen = s.selectedConnectionId === id;
             return {
               connections: s.connections.filter((c) => c.id !== id),
               buckets,
               connectionState,
               legacySecrets,
+              manualBuckets,
               ...(wasOpen
                 ? { selectedConnectionId: null, selectedBucket: null, path: [], listing: EMPTY_LISTING, selected: [] }
                 : {}),
@@ -385,6 +407,7 @@ export const useStore = create<AppState>()(
       partialize: (s) => ({
         onboarded: s.onboarded,
         welcomeNextStart: !!s.welcomeNextStart,
+        manualBuckets: s.manualBuckets,
         connections: s.connections.map(({ id, name, provider, region, endpoint }) => ({ id, name, provider, region, endpoint })),
         legacySecrets: s.legacySecrets,
         theme: s.theme,

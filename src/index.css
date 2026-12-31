@@ -27,6 +27,7 @@
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
+  --color-dialog: var(--dialog);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
@@ -66,6 +67,8 @@
   --card: oklch(1 0 0);
   --card-foreground: var(--foreground);
   --popover: oklch(1 0 0 / 0.92);
+  /* Dialogs hold forms and decisions: an opaque surface, never glass. */
+  --dialog: oklch(1 0 0);
   --popover-foreground: var(--foreground);
   --primary: var(--brand);
   --primary-foreground: oklch(0.99 0 0);
@@ -94,6 +97,7 @@
   --chrome: oklch(0.215 0.01 265);
   --card: oklch(0.225 0.01 265);
   --popover: oklch(0.235 0.01 265 / 0.9);
+  --dialog: oklch(0.235 0.01 265);
   --secondary: oklch(0.27 0.01 265);
   --muted: oklch(0.25 0.01 265);
   --muted-foreground: oklch(0.74 0.012 265);
@@ -211,7 +215,7 @@
   }
 }
 
-/* Menus, popovers, dialogs and toasts are frosted glass. */
+/* Menus, popovers, the command palette and toasts are frosted glass (dialogs are not). */
 @layer components {
   .bg-popover {
     backdrop-filter: blur(24px) saturate(170%);
