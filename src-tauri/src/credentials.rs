@@ -4,23 +4,11 @@
 //! connection's id; the keys are read here when a client is built and are
 //! never sent back to the frontend.
 
-use serde::{Deserialize, Serialize};
+use s3ubject_core::Keys;
 
 /// Keychain "service" name; one entry per connection, keyed by its id.
+/// Each entry holds the connection's [`Keys`] as JSON.
 const SERVICE: &str = "dev.s3ubject.app";
-
-#[derive(Serialize, Deserialize)]
-pub struct Credentials {
-    pub access_key: String,
-    pub secret_key: String,
-}
-
-// Keep secrets out of logs and error messages.
-impl std::fmt::Debug for Credentials {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Credentials").finish_non_exhaustive()
-    }
-}
 
 fn entry(connection_id: &str) -> Result<keyring::Entry, String> {
     if connection_id.trim().is_empty() {
@@ -58,7 +46,7 @@ where
         .map_err(|e| format!("Keychain task failed: {e}"))?
 }
 
-pub async fn load(connection_id: &str) -> Result<Credentials, String> {
+pub async fn load(connection_id: &str) -> Result<Keys, String> {
     let id = connection_id.to_owned();
     blocking(move || {
         let raw = entry(&id)?.get_password().map_err(describe)?;
@@ -75,17 +63,12 @@ pub async fn save_credentials(
     access_key: String,
     secret_key: String,
 ) -> Result<(), String> {
-    let access_key = access_key.trim().to_owned();
-    let secret_key = secret_key.trim().to_owned();
-    if access_key.is_empty() || secret_key.is_empty() {
+    let keys = Keys::new(&access_key, &secret_key);
+    if keys.access_key.is_empty() || keys.secret_key.is_empty() {
         return Err("Access key and secret key are required.".into());
     }
     blocking(move || {
-        let raw = serde_json::to_string(&Credentials {
-            access_key,
-            secret_key,
-        })
-        .map_err(|e| e.to_string())?;
+        let raw = serde_json::to_string(&keys).map_err(|e| e.to_string())?;
         entry(&connection_id)?.set_password(&raw).map_err(describe)
     })
     .await

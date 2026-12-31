@@ -101,10 +101,15 @@ types them into. A change that breaks this will not be merged.
 
 ## Before you open a pull request
 
-Run these and make sure they finish clean, with no errors or warnings:
+Run these and make sure they finish clean, with no errors or warnings. CI runs the same
+checks on every pull request.
 
 ```bash
-pnpm exec tsc -b
+pnpm lint
+```
+
+```bash
+pnpm format:check
 ```
 
 ```bash
@@ -112,8 +117,22 @@ pnpm build
 ```
 
 ```bash
-cd src-tauri && cargo clippy
+cargo fmt --all --check
 ```
+
+```bash
+cargo clippy --workspace --all-targets -- -D warnings
+```
+
+```bash
+cargo test --workspace
+```
+
+`pnpm format` and `cargo fmt --all` fix formatting for you.
+
+The Rust code is a Cargo workspace: `crates/s3ubject-core` holds every S3 operation and
+has no Tauri in it; `src-tauri` is the desktop app, a thin layer of commands over the core
+plus the keychain.
 
 Then:
 

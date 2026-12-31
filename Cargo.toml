@@ -1,0 +1,10 @@
+[workspace]
+members = ["crates/s3ubject-core", "src-tauri"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+authors = ["Mojtaba Afraz"]
+license = "Apache-2.0"
+repository = "https://github.com/mojtaba-afraz/S3ubject"
+edition = "2021"

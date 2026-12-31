@@ -13,8 +13,7 @@ use aws_sigv4::sign::v4;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::commands::{endpoint_url, ConnectionRef};
-use crate::credentials;
+use crate::Connection;
 
 #[derive(Debug, Serialize, PartialEq)]
 pub struct ServerCapacity {
@@ -26,57 +25,57 @@ pub struct ServerCapacity {
 
 const INFO_PATH: &str = "/minio/admin/v3/info";
 
-/// Asks a MinIO server for its drive space. Never an error: `None` means
-/// the server did not say.
-#[tauri::command]
-pub async fn server_capacity(connection: ConnectionRef) -> Option<ServerCapacity> {
-    let base = endpoint_url(connection.endpoint.as_deref()?)?;
-    let keys = credentials::load(&connection.id).await.ok()?;
-    let url = format!("{}{INFO_PATH}", base.trim_end_matches('/'));
+impl Connection {
+    /// Asks a MinIO server for its drive space. Never an error: `None`
+    /// means the server did not say.
+    pub async fn server_capacity(&self) -> Option<ServerCapacity> {
+        let base = self.settings.endpoint_url()?;
+        let url = format!("{}{INFO_PATH}", base.trim_end_matches('/'));
 
-    let identity = aws_credential_types::Credentials::new(
-        keys.access_key,
-        keys.secret_key,
-        None,
-        None,
-        "s3ubject",
-    )
-    .into();
-    let mut settings = SigningSettings::default();
-    // MinIO, like S3, wants the body hash as a header.
-    settings.payload_checksum_kind = PayloadChecksumKind::XAmzSha256;
-    let params: aws_sigv4::http_request::SigningParams = v4::SigningParams::builder()
-        .identity(&identity)
-        .region(&connection.region)
-        .name("s3")
-        .time(SystemTime::now())
-        .settings(settings)
-        .build()
-        .ok()?
+        let identity = aws_credential_types::Credentials::new(
+            &self.keys.access_key,
+            &self.keys.secret_key,
+            None,
+            None,
+            "s3ubject",
+        )
         .into();
-    let signable = SignableRequest::new(
-        "GET",
-        url.as_str(),
-        std::iter::empty(),
-        SignableBody::Bytes(&[]),
-    )
-    .ok()?;
-    let (instructions, _) = sign(signable, &params).ok()?.into_parts();
+        let mut settings = SigningSettings::default();
+        // MinIO, like S3, wants the body hash as a header.
+        settings.payload_checksum_kind = PayloadChecksumKind::XAmzSha256;
+        let params: aws_sigv4::http_request::SigningParams = v4::SigningParams::builder()
+            .identity(&identity)
+            .region(&self.settings.region)
+            .name("s3")
+            .time(SystemTime::now())
+            .settings(settings)
+            .build()
+            .ok()?
+            .into();
+        let signable = SignableRequest::new(
+            "GET",
+            url.as_str(),
+            std::iter::empty(),
+            SignableBody::Bytes(&[]),
+        )
+        .ok()?;
+        let (instructions, _) = sign(signable, &params).ok()?.into_parts();
 
-    let mut request = reqwest::Client::builder()
-        .timeout(Duration::from_secs(10))
-        .build()
-        .ok()?
-        .get(&url);
-    for (name, value) in instructions.headers() {
-        request = request.header(name, value);
+        let mut request = reqwest::Client::builder()
+            .timeout(Duration::from_secs(10))
+            .build()
+            .ok()?
+            .get(&url);
+        for (name, value) in instructions.headers() {
+            request = request.header(name, value);
+        }
+        let response = request.send().await.ok()?;
+        if !response.status().is_success() {
+            return None;
+        }
+        let body: Value = serde_json::from_slice(&response.bytes().await.ok()?).ok()?;
+        capacity_from_info(&body)
     }
-    let response = request.send().await.ok()?;
-    if !response.status().is_success() {
-        return None;
-    }
-    let body: Value = serde_json::from_slice(&response.bytes().await.ok()?).ok()?;
-    capacity_from_info(&body)
 }
 
 /// Adds up the drives that are online. With erasure coding part of each

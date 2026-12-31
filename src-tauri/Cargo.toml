@@ -1,11 +1,12 @@
 [package]
 name = "s3ubject"
-version = "0.1.0"
 description = "S3ubject — an open-source desktop client for S3-compatible storage"
-authors = ["Mojtaba Afraz"]
-license = "Apache-2.0"
-repository = "https://github.com/mojtaba-afraz/S3ubject"
-edition = "2021"
+# Kept equal to package.json's version (checked in CI).
+version = "0.1.0"
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
 
 [lib]
 name = "s3ubject_lib"
@@ -20,14 +21,8 @@ tauri-plugin-dialog = "2"
 tauri-plugin-shell = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-aws-sdk-s3 = "1"
-aws-config = "1"
+s3ubject-core = { path = "../crates/s3ubject-core" }
 tokio = { version = "1", features = ["full"] }
 # OS credential store for connection keys (S3UB-4). sync-secret-service needs
 # libdbus-1-dev at build time on Linux.
 keyring = { version = "3.6", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
-# Server capacity from MinIO's admin API, which the S3 SDK does not cover.
-aws-sigv4 = "1"
-aws-credential-types = "1"
-aws-smithy-runtime-api = { version = "1", features = ["client"] }
-reqwest = { version = "0.13", default-features = false, features = ["rustls"] }

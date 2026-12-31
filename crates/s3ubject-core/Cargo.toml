@@ -1,0 +1,23 @@
+[package]
+name = "s3ubject-core"
+description = "S3 operations behind S3ubject, free of any UI framework"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+
+[dependencies]
+aws-config = "1"
+aws-sdk-s3 = "1"
+# Server capacity from MinIO's admin API, which the S3 SDK does not cover.
+aws-sigv4 = "1"
+aws-credential-types = "1"
+aws-smithy-runtime-api = { version = "1", features = ["client"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["fs"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
