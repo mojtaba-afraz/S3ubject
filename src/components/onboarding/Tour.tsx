@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { useStore } from "@/store";
 import { modKey } from "@/lib/platform";
 import { Button } from "@/components/ui/button";
+import { Kbd } from "@/components/ui/kbd";
 
 const STEPS = [
   { target: "sidebar", title: "tour.sidebarTitle", body: "tour.sidebarBody" },
@@ -20,6 +21,7 @@ export function Tour() {
   const set = useStore((s) => s.set);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
 
   const current = step == null ? null : STEPS[step];
   const last = step === STEPS.length - 1;
@@ -39,6 +41,15 @@ export function Tour() {
     nextRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") end();
+      // A modal card: Tab stays on its buttons instead of reaching the dimmed app.
+      if (e.key === "Tab" && cardRef.current) {
+        const buttons = [...cardRef.current.querySelectorAll<HTMLElement>("button:not([disabled])")];
+        if (buttons.length === 0) return;
+        const i = buttons.indexOf(document.activeElement as HTMLElement);
+        e.preventDefault();
+        const to = i < 0 ? 0 : (i + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length;
+        buttons[to].focus();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -53,9 +64,11 @@ export function Tour() {
   let left = vw / 2 - CARD_W / 2;
   let top = vh / 2 - 90;
   if (rect) {
-    const roomRight = vw - rect.right;
-    if (rect.width < vw / 2 && roomRight > CARD_W + 24) {
-      left = rect.right + 16;
+    // Beside the target on its inline-end side (right in LTR, left in RTL).
+    const rtl = document.dir === "rtl";
+    const roomEnd = rtl ? rect.left : vw - rect.right;
+    if (rect.width < vw / 2 && roomEnd > CARD_W + 24) {
+      left = rtl ? rect.left - 16 - CARD_W : rect.right + 16;
       top = Math.min(Math.max(rect.top + 24, 16), vh - 220);
     } else {
       left = Math.min(Math.max(rect.left + 24, 16), vw - CARD_W - 16);
@@ -64,20 +77,25 @@ export function Tour() {
   }
 
   return (
-    <div className="fixed inset-0 z-50">
+    // A click anywhere outside the card ends the tour.
+    <div className="fixed inset-0 z-50" onClick={end}>
       {/* Dim everything except the target. */}
       <div
-        className="absolute rounded-lg ring-2 ring-ring transition-all duration-200"
+        aria-hidden
+        className="pointer-events-none absolute rounded-lg ring-2 ring-ring transition-all duration-200"
         style={
           rect
             ? { left: rect.left + 2, top: rect.top + 2, width: rect.width - 4, height: rect.height - 4, boxShadow: "0 0 0 9999px rgb(0 0 0 / 0.45)" }
             : { inset: 0, boxShadow: "inset 0 0 0 9999px rgb(0 0 0 / 0.45)" }
         }
-        onClick={end}
       />
       <div
+        ref={cardRef}
         role="dialog"
         aria-modal="true"
+        // Lets the global shortcuts see that a dialog is open and wait.
+        data-state="open"
+        onClick={(e) => e.stopPropagation()}
         aria-labelledby="tour-title"
         aria-describedby="tour-body"
         className="absolute rounded-xl border bg-popover p-4 text-popover-foreground shadow-2xl"
@@ -88,7 +106,7 @@ export function Tour() {
           {t(current.title)}
         </h2>
         <p id="tour-body" className="mt-1 text-sm text-muted-foreground">
-          {t(current.body, { mod: modKey })}
+          <Trans i18nKey={current.body} values={{ mod: modKey }} components={{ k: <Kbd /> }} />
         </p>
         <div className="mt-4 flex items-center justify-between">
           <Button variant="ghost" size="sm" onClick={end}>

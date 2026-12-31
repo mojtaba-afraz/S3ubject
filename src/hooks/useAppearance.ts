@@ -55,5 +55,6 @@ export function useAppearance() {
     if (i18n.language !== language) void i18n.changeLanguage(language);
   }, [language, dir]);
 
-  return { dir };
+  // Typed as both: Persian (RTL) is coming in S3UB-21.
+  return { dir: dir as "ltr" | "rtl" };
 }

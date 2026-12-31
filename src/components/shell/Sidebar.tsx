@@ -38,14 +38,14 @@ export function Sidebar() {
     <aside
       data-tour="sidebar"
       className="glass-chrome flex w-60 shrink-0 flex-col border-e select-none"
-      aria-label={t("nav.storage")}
+      aria-label={t("nav.sidebar")}
     >
       {/* Title bar area: on macOS the window buttons sit at the start. */}
       <div data-tauri-drag-region className="flex h-13 shrink-0 items-center px-4 mac:ltr:pl-[84px]">
         <Logo className="pointer-events-none text-[15px]" markClassName="size-5" />
       </div>
 
-      <nav className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2 pb-2">
+      <nav aria-label={t("nav.storage")} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2 pb-2">
         <section>
           <div className="flex h-7 items-center justify-between ps-2 pe-1">
             <h2 className="text-xs font-medium text-muted-foreground">{t("nav.storage")}</h2>
@@ -77,7 +77,7 @@ export function Sidebar() {
         </section>
       </nav>
 
-      <div className="space-y-0.5 border-t p-2">
+      <nav aria-label={t("nav.app")} className="space-y-0.5 border-t p-2">
         <NavItem screen="connections" current={screen} icon={<PlugZap />} label={t("nav.connections")} />
         <NavItem screen="settings" current={screen} icon={<Settings />} label={t("nav.settings")} />
         <button
@@ -89,7 +89,7 @@ export function Sidebar() {
           <span className="flex-1">{t("nav.shortcuts")}</span>
           <kbd className="font-sans text-xs">{modKey}/</kbd>
         </button>
-      </div>
+      </nav>
     </aside>
   );
 }
@@ -187,6 +187,13 @@ function ConnectionNode({ conn }: { conn: Connection }) {
                 <span className="min-w-0 flex-1">
                   {t("nav.bucketsFailed")} · {t("common.retry")}
                 </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => useStore.setState({ selectedConnectionId: conn.id, selectedBucket: null, path: [], screen: "explorer" })}
+                className="w-full rounded-md py-1 text-start text-xs text-muted-foreground hover:text-foreground hover:underline"
+              >
+                {t("nav.openByName")}
               </button>
             </li>
           )}

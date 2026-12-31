@@ -73,6 +73,8 @@ export function getFileType(ext = ""): FileTypeKey {
 
 /** Types the details panel can show as text (read from the start of the object). */
 export const TEXT_PREVIEW_TYPES: FileTypeKey[] = ["code", "json", "text", "sheet"];
+/** Binary formats inside those types (Excel files are zipped XML, not text). */
+export const NO_TEXT_PREVIEW_EXTS = ["xlsx", "xls"];
 export const TEXT_PREVIEW_BYTES = 64 * 1024;
 
 export const ACCENTS: AccentColor[] = ["cobalt", "violet", "emerald", "rose"];

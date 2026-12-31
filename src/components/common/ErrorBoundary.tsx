@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import i18n from "@/i18n";
+import { copyText } from "@/lib/system";
 import { Button } from "@/components/ui/button";
 
 interface State {
@@ -39,7 +40,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; onReset?: ()
           >
             {t("common.retry")}
           </Button>
-          <Button variant="outline" onClick={() => void navigator.clipboard.writeText(details)}>
+          <Button variant="outline" onClick={() => void copyText(details, i18n.t("common.copied"))}>
             {t("common.copyDetails")}
           </Button>
         </div>

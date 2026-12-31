@@ -13,6 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import { useStore } from "@/store";
 import { itemActions } from "./itemActions";
 import type { FileItem } from "@/types";
 
@@ -20,12 +21,15 @@ type Entry = { id: string; icon: ReactNode; label: string; run: () => void; dest
 
 function useEntries(item: FileItem): Entry[] {
   const { t } = useTranslation();
+  // Right-click inside a multi-selection keeps it; delete would only hit one item.
+  const many = useStore((s) => s.selected.length > 1 && s.selected.includes(item.key));
+  const manyDelete: Entry = { id: "del", icon: <Trash2 />, label: t("explorer.actions.deleteManySoon"), run: () => {}, disabled: true };
   if (item.kind === "folder") {
     return [
       { id: "open", icon: <FolderOpen />, label: t("explorer.actions.open"), run: () => itemActions.open(item) },
       { id: "key", icon: <Copy />, label: t("explorer.actions.copyKey"), run: () => void itemActions.copyKey(item) },
       "sep",
-      { id: "del", icon: <Trash2 />, label: t("explorer.actions.deleteFolderSoon"), run: () => {}, disabled: true },
+      many ? manyDelete : { id: "del", icon: <Trash2 />, label: t("explorer.actions.deleteFolderSoon"), run: () => {}, disabled: true },
     ];
   }
   return [
@@ -34,7 +38,9 @@ function useEntries(item: FileItem): Entry[] {
     { id: "link", icon: <Link2 />, label: t("explorer.actions.copyLink"), run: () => void itemActions.copyLink(item) },
     { id: "key", icon: <Copy />, label: t("explorer.actions.copyKey"), run: () => void itemActions.copyKey(item) },
     "sep",
-    { id: "del", icon: <Trash2 />, label: `${t("explorer.actions.delete")}…`, run: () => itemActions.askDelete(item), destructive: true },
+    many
+      ? manyDelete
+      : { id: "del", icon: <Trash2 />, label: `${t("explorer.actions.delete")}…`, run: () => itemActions.askDelete(item), destructive: true },
   ];
 }
 

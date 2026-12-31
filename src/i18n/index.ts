@@ -15,4 +15,9 @@ void i18n.use(initReactI18next).init({
   returnNull: false,
 });
 
+// `{{name, bidi}}`: names, paths and endpoints keep their own direction inside
+// a sentence (a Latin bucket name in a Persian sentence, and the other way).
+// (Same as `isolate` in lib/format, which imports this module.)
+i18n.services.formatter?.add("bidi", (value) => (value == null || value === "" ? "" : `\u2068${String(value)}\u2069`));
+
 export default i18n;

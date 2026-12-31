@@ -14,7 +14,11 @@
     "hideDetails": "Hide details",
     "more": "More actions",
     "loading": "Loading…",
-    "optional": "optional"
+    "optional": "optional",
+    "copied": "Copied",
+    "copyFailed": "Couldn't copy to the clipboard",
+    "openFailed": "Couldn't open the link",
+    "or": "or"
   },
   "nav": {
     "storage": "Storage",
@@ -28,7 +32,10 @@
     "loadingBuckets": "Loading buckets…",
     "bucketsFailed": "Couldn't load buckets",
     "edit": "Edit connection",
-    "remove": "Remove connection"
+    "remove": "Remove connection",
+    "openByName": "Open a bucket by name…",
+    "sidebar": "Sidebar",
+    "app": "App"
   },
   "status": {
     "connected": "Connected",
@@ -66,7 +73,7 @@
       "sortAsc": "sorted ascending",
       "sortDesc": "sorted descending"
     },
-    "listLabel": "Files in {{location}}",
+    "listLabel": "Files in {{location, bidi}}",
     "folder": "Folder",
     "noConnection": {
       "title": "Connect your storage",
@@ -84,8 +91,9 @@
       "upload": "Upload files"
     },
     "noResults": {
-      "title": "Nothing matches “{{query}}”",
-      "body": "Search only looks at the names in this folder."
+      "title": "Nothing matches “{{query, bidi}}”",
+      "body": "Search only looks at the names in this folder.",
+      "partial": "Search only looked at the first {{count, number}} items loaded. Load more to search the rest."
     },
     "error": {
       "title": "Couldn't open this folder"
@@ -93,7 +101,7 @@
     "loadMore": "Load more",
     "partial": "Showing the first {{count, number}} items.",
     "loadMoreFailed": "Couldn't load more items",
-    "dropHere": "Drop to upload to {{location}}",
+    "dropHere": "Drop to upload to {{location, bidi}}",
     "actions": {
       "open": "Open",
       "details": "Show details",
@@ -104,7 +112,13 @@
       "deleteFolderSoon": "Deleting folders arrives with bulk delete",
       "linkCopied": "Link copied — valid for 1 hour",
       "keyCopied": "Key copied",
-      "linkFailed": "Couldn't create a link"
+      "linkFailed": "Couldn't create a link",
+      "deleteManySoon": "Deleting several items at once arrives with bulk delete"
+    },
+    "openByName": {
+      "label": "Open a bucket by name",
+      "help": "Keys limited to certain buckets can't list them. If you know the name, type it here.",
+      "open": "Open"
     }
   },
   "details": {
@@ -119,16 +133,16 @@
     "location": "Location",
     "previewTruncated": "Showing the first {{size}}.",
     "previewFailed": "Couldn't load the preview.",
-    "imageAlt": "Preview of {{name}}",
+    "imageAlt": "Preview of {{name, bidi}}",
     "folderBody": "A folder groups objects whose keys start with this name."
   },
   "delete": {
-    "title": "Delete “{{name}}”?",
-    "body": "The file is removed from {{bucket}}. This can't be undone unless the bucket keeps versions.",
+    "title": "Delete “{{name, bidi}}”?",
+    "body": "The file is removed from {{bucket, bidi}}. This can't be undone unless the bucket keeps versions.",
     "confirm": "Delete file",
     "deleting": "Deleting…",
-    "done": "Deleted {{name}}",
-    "failed": "Couldn't delete {{name}}"
+    "done": "Deleted {{name, bidi}}",
+    "failed": "Couldn't delete {{name, bidi}}"
   },
   "connections": {
     "title": "Connections",
@@ -139,10 +153,10 @@
     "buckets_one": "{{count}} bucket",
     "buckets_other": "{{count}} buckets",
     "endpointDefault": "Default AWS endpoint",
-    "removeTitle": "Remove “{{name}}”?",
+    "removeTitle": "Remove “{{name, bidi}}”?",
     "removeBody": "S3ubject forgets this connection and deletes its keys from the keychain. Your files on the server are not touched.",
     "removeConfirm": "Remove connection",
-    "removed": "Removed {{name}}",
+    "removed": "Removed {{name, bidi}}",
     "removeKeysFailed": "The connection was removed, but its keys couldn't be deleted from the keychain."
   },
   "form": {
@@ -150,11 +164,11 @@
     "editTitle": "Edit connection",
     "provider": "Provider",
     "name": "Name",
-    "namePlaceholder": "e.g. {{provider}} – work",
+    "namePlaceholder": "e.g. {{provider, bidi}} – work",
     "endpoint": "Endpoint",
     "endpointHint": "The S3 API address of your provider.",
     "endpointRequired": "This provider needs an endpoint.",
-    "endpointInvalid": "Use a full address, like {{example}}",
+    "endpointInvalid": "Use a full address, like {{example, bidi}}",
     "region": "Region",
     "regionRequired": "Enter a region.",
     "accessKey": "Access key ID",
@@ -171,7 +185,8 @@
     "save": "Save connection",
     "saving": "Saving…",
     "saveAnyway": "Save without listing buckets",
-    "saved": "Saved {{name}}"
+    "saved": "Saved {{name, bidi}}",
+    "testNeedsKeys": "Enter both keys again to test."
   },
   "onboarding": {
     "welcomeTitle": "Welcome to <brand/>",
@@ -184,10 +199,13 @@
     "connectTitle": "Connect your storage",
     "connectBody": "You can add more connections later.",
     "doneTitle": "You're connected",
-    "doneBody_one": "{{name}} is ready with {{count}} bucket.",
-    "doneBody_other": "{{name}} is ready with {{count}} buckets.",
+    "doneBody_one": "{{name, bidi}} is ready with {{count}} bucket.",
+    "doneBody_other": "{{name, bidi}} is ready with {{count}} buckets.",
     "open": "Open S3ubject",
-    "tour": "Show me around"
+    "tour": "Show me around",
+    "doneTitleSaved": "Connection saved",
+    "doneNoList": "{{name, bidi}} is saved, but these keys can't list buckets. You can open a bucket by its name.",
+    "startMore": "Add a connection"
   },
   "tour": {
     "step": "{{current}} of {{total}}",
@@ -197,11 +215,11 @@
     "sidebarTitle": "Your storage",
     "sidebarBody": "Connections and their buckets live here. Click a bucket to open it.",
     "toolbarTitle": "Where you are",
-    "toolbarBody": "Click any part of the path to jump back. Upload and New folder work on the folder you're in.",
+    "toolbarBody": "It shows where you are: click any part of the path to jump back. Once a bucket is open, Upload and New folder appear here too.",
     "explorerTitle": "Your files",
     "explorerBody": "Double-click a folder to open it. Select a file to see its details, or right-click for more.",
     "paletteTitle": "Everything by keyboard",
-    "paletteBody": "Press {{mod}}K for the command palette, and {{mod}}/ for all shortcuts."
+    "paletteBody": "Press <k>{{mod}}K</k> for the command palette, and <k>{{mod}}/</k> for all shortcuts."
   },
   "settings": {
     "title": "Settings",
@@ -221,24 +239,25 @@
     "persianSoon": "فارسی — coming soon",
     "general": "General",
     "welcome": "Welcome screen",
-    "welcomeBody": "Show the welcome screen again next time.",
+    "welcomeBody": "Show the welcome screen again the next time S3ubject starts.",
     "welcomeAction": "Show it again",
-    "welcomeDone": "The welcome screen will show next time",
+    "welcomeDone": "The welcome screen will show the next time S3ubject starts",
     "shortcutsBody": "See every keyboard shortcut.",
     "about": "About",
     "version": "Version {{version}}",
     "website": "Website",
-    "source": "Source code"
+    "source": "Source code",
+    "welcomeUndo": "Don't show it"
   },
   "dialogs": {
     "createBucket": {
       "title": "New bucket",
-      "body": "Create a bucket in {{connection}}.",
+      "body": "Create a bucket in {{connection, bidi}}.",
       "name": "Bucket name",
       "hint": "3–63 characters: lowercase letters, numbers, dots and hyphens.",
       "create": "Create bucket",
       "creating": "Creating…",
-      "done": "Created bucket {{name}}",
+      "done": "Created bucket {{name, bidi}}",
       "errLength": "Use 3 to 63 characters.",
       "errChars": "Use only lowercase letters, numbers, dots and hyphens.",
       "errEdges": "Start and end with a letter or a number.",
@@ -246,22 +265,22 @@
     },
     "newFolder": {
       "title": "New folder",
-      "body": "Create a folder in {{location}}.",
+      "body": "Create a folder in {{location, bidi}}.",
       "name": "Folder name",
       "create": "Create folder",
       "creating": "Creating…",
-      "done": "Created folder {{name}}",
+      "done": "Created folder {{name, bidi}}",
       "errEmpty": "Enter a name.",
       "errSlash": "A folder name can't contain “/”.",
       "errExists": "A folder or file with this name already exists here."
     },
     "upload": {
       "title": "Upload files",
-      "body": "To {{location}}",
+      "body": "To {{location, bidi}}",
       "choose": "Choose files…",
       "drop": "or drop files anywhere in the window",
       "empty": "No files chosen yet.",
-      "remove": "Remove {{name}} from the list",
+      "remove": "Remove {{name, bidi}} from the list",
       "exists": "Already exists",
       "replace": "Replace",
       "skip": "Skip",
@@ -277,7 +296,12 @@
       "summary_one": "Uploaded {{count}} file",
       "summary_other": "Uploaded {{count}} files",
       "someFailed_one": "{{count}} file couldn't be uploaded",
-      "someFailed_other": "{{count}} files couldn't be uploaded"
+      "someFailed_other": "{{count}} files couldn't be uploaded",
+      "checking": "Checking the folder…",
+      "unknown": "Couldn't check if it already exists",
+      "duplicate": "Same name as another file in this list",
+      "folder": "Folders can't be uploaded yet",
+      "existsChoice": "What to do with the existing {{name, bidi}}"
     },
     "shortcuts": {
       "title": "Keyboard shortcuts",
@@ -294,8 +318,12 @@
       "open": "Open folder / show details",
       "up": "Go up one folder",
       "selectAll": "Select all",
-      "delete": "Delete selected file",
-      "escape": "Close / clear selection"
+      "delete": "Delete the selected file",
+      "escape": "Close / clear selection",
+      "firstLast": "First or last item",
+      "extend": "Extend the selection",
+      "toggle": "Add to or remove from the selection",
+      "menu": "Actions for the focused item"
     },
     "palette": {
       "placeholder": "Type a command or a bucket name…",
@@ -323,6 +351,7 @@
     "unreachable": "Can't reach the server. Check the endpoint and your network.",
     "tls": "The server's security certificate isn't trusted.",
     "notSupported": "This provider doesn't support this action.",
-    "migrateKeys": "Saved keys couldn't be moved to the system keychain. They stay where they were, and S3ubject tries again next time."
+    "migrateKeys": "Saved keys couldn't be moved to the system keychain. They stay where they were, and S3ubject tries again next time.",
+    "notFound": "The server answered “not found”. Check the endpoint address, or the item may be gone."
   }
 }

@@ -132,8 +132,7 @@ function useItemNavigation(items: FileItem[], columns: () => number) {
       select(items.map((i) => i.key));
     } else if ((e.key === "Delete" || (isMac && hasMod(e) && e.key === "Backspace")) && item) {
       e.preventDefault();
-      const target = selected.length === 1 ? items.find((i) => i.key === selected[0]) : item;
-      if (target?.kind === "file") itemActions.askDelete(target);
+      itemActions.deleteSelection(item);
     } else if (e.key === "Backspace" && !isMac) {
       e.preventDefault();
       goUpKeepingFocus();
@@ -242,8 +241,8 @@ export function FileList({ items }: { items: FileItem[] }) {
               onClick={(e) => nav.onItemClick(e, i)}
               onDoubleClick={() => itemActions.open(item)}
               className={cn(
-                "group/row flex h-8 items-center gap-3 px-4 outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                isSelected ? "bg-selection" : "hover:bg-muted/70"
+                "group/row flex h-8 items-center gap-3 border-s-2 border-transparent ps-3.5 pe-4 outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                isSelected ? "border-primary bg-selection" : "hover:bg-muted/70"
               )}
             >
               <div role="gridcell" className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -311,8 +310,8 @@ export function FileGrid({ items }: { items: FileItem[] }) {
               onDoubleClick={() => itemActions.open(item)}
               title={item.name}
               className={cn(
-                "flex flex-col items-center gap-2 rounded-lg px-2 pt-4 pb-2.5 text-center outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring",
-                isSelected ? "bg-selection" : "hover:bg-muted/70"
+                "flex flex-col items-center gap-2 rounded-lg px-2 pt-4 pb-2.5 text-center ring-inset outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring",
+                isSelected ? "bg-selection ring-1 ring-primary/60" : "hover:bg-muted/70"
               )}
             >
               <FileTypeIcon item={item} className="size-10 stroke-[1.4]" />

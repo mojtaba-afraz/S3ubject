@@ -4,11 +4,12 @@ import { Check, Copy, ExternalLink, Link2, Loader2, Trash2, X } from "lucide-rea
 import { useStore } from "@/store";
 import { s3 } from "@/lib/s3";
 import { formatBytes, formatDateTime, formatNumber, isolate } from "@/lib/format";
-import { getFileType, TEXT_PREVIEW_BYTES, TEXT_PREVIEW_TYPES } from "@/lib/constants";
+import { getFileType, NO_TEXT_PREVIEW_EXTS, TEXT_PREVIEW_BYTES, TEXT_PREVIEW_TYPES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { FileTypeIcon } from "@/components/common/icons";
 import { itemActions } from "./itemActions";
+import { copyText } from "@/lib/system";
 import type { FileItem } from "@/types";
 
 type Preview =
@@ -31,7 +32,7 @@ function usePreview(item: FileItem | null): Preview {
     }
     const type = getFileType(item.ext);
     const isImage = type === "image" && item.ext !== "heic";
-    const isText = TEXT_PREVIEW_TYPES.includes(type);
+    const isText = TEXT_PREVIEW_TYPES.includes(type) && !NO_TEXT_PREVIEW_EXTS.includes(item.ext);
     if (!isImage && !isText) {
       setPreview({ kind: "none" });
       return;
@@ -73,9 +74,10 @@ export function DetailsPanel({ className }: { className?: string }) {
       </div>
 
       {!item ? (
-        <p className="p-4 text-sm text-muted-foreground">
-          {selected.length > 1 ? t("statusbar.selected", { count: selected.length }) : t("details.selectHint")}
-        </p>
+        <div className="space-y-1 p-4 text-sm text-muted-foreground">
+          <p>{selected.length > 1 ? t("statusbar.selected", { count: selected.length }) : t("details.selectHint")}</p>
+          {selected.length > 1 && <p className="text-xs">{t("explorer.actions.deleteManySoon")}</p>}
+        </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="flex items-start gap-3 p-4">
@@ -178,12 +180,13 @@ function Field({ label, value, mono, copy }: { label: string; value: string; mon
             className="-mt-1 shrink-0"
             aria-label={`${t("common.copy")} ${label}`}
             onClick={async () => {
-              await navigator.clipboard.writeText(value);
+              if (!(await copyText(value))) return;
               setCopied(true);
               setTimeout(() => setCopied(false), 1500);
             }}
           >
             {copied ? <Check className="text-success" /> : <Copy />}
+            {copied && <span className="sr-only" role="status">{t("common.copied")}</span>}
           </Button>
         )}
       </dd>

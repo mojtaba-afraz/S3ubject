@@ -28,8 +28,12 @@ interface Row {
   name: string;
   ext: string;
   size: number | null;
-  /** A file with this name is already in the folder. */
-  exists: boolean;
+  /** A file with this name is already in the folder; null = couldn't check. */
+  exists: boolean | null;
+  /** Still asking the server whether it exists. */
+  checking: boolean;
+  /** A folder: can't be uploaded yet. */
+  dir: boolean;
   /** For an existing name: replace it, or leave it alone. */
   replace: boolean;
   status: Status;
@@ -44,6 +48,13 @@ interface Target {
 
 const baseName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
+/** Where files go: the folder open right now. */
+function readTarget(): Target | null {
+  const s = useStore.getState();
+  const conn = s.connections.find((c) => c.id === s.selectedConnectionId);
+  return conn && s.selectedBucket ? { conn, bucket: s.selectedBucket, prefix: prefixOf(s.path) } : null;
+}
+
 export function UploadDialog() {
   const { t } = useTranslation();
   const open = useStore((s) => s.showUpload);
@@ -57,39 +68,43 @@ export function UploadDialog() {
   // Remember where the files go when the dialog opens.
   useEffect(() => {
     if (!open) return;
-    const s = useStore.getState();
-    const conn = s.connections.find((c) => c.id === s.selectedConnectionId);
-    setTarget(conn && s.selectedBucket ? { conn, bucket: s.selectedBucket, prefix: prefixOf(s.path) } : null);
+    setTarget(readTarget());
   }, [open]);
 
   const addPaths = async (paths: string[]) => {
-    const existing = new Set(
-      useStore
-        .getState()
-        .listing.items.filter((i) => i.kind === "file")
-        .map((i) => i.name)
-    );
     const fresh = paths.filter((p) => !rows.some((r) => r.path === p));
     if (fresh.length === 0) return;
-    const sizes = await s3.fileSizes(fresh).catch(() => fresh.map(() => null));
-    setRows((prev) => [
-      ...prev,
-      ...fresh
-        .filter((p) => !prev.some((r) => r.path === p))
-        .map((path, i) => {
-          const name = baseName(path);
-          const dot = name.lastIndexOf(".");
-          return {
-            path,
-            name,
-            ext: dot > 0 ? name.slice(dot + 1).toLowerCase() : "",
-            size: sizes[i] ?? null,
-            exists: existing.has(name),
-            replace: false,
-            status: "ready" as Status,
-          };
-        }),
-    ]);
+    const to = readTarget();
+    const infos = await s3.fileSizes(fresh).catch(() => fresh.map(() => ({ size: null, dir: false })));
+    const added: Row[] = fresh.map((path, i) => {
+      const name = baseName(path.replace(/[\\/]+$/, ""));
+      const dot = name.lastIndexOf(".");
+      const dir = infos[i]?.dir ?? false;
+      return {
+        path,
+        name,
+        ext: dir ? "" : dot > 0 ? name.slice(dot + 1).toLowerCase() : "",
+        size: infos[i]?.size ?? null,
+        exists: false,
+        checking: !dir && !!to,
+        dir,
+        replace: false,
+        status: "ready" as Status,
+      };
+    });
+    setRows((prev) => [...prev, ...added.filter((a) => !prev.some((r) => r.path === a.path))]);
+    // Ask the server, not the loaded listing: that may be partial or still loading.
+    const check = added.filter((a) => a.checking);
+    if (!to || check.length === 0) return;
+    const found = await s3
+      .objectsExist(to.conn, to.bucket, check.map((a) => to.prefix + a.name))
+      .catch(() => check.map(() => null));
+    setRows((rs) =>
+      rs.map((r) => {
+        const i = check.findIndex((a) => a.path === r.path);
+        return i < 0 ? r : { ...r, checking: false, exists: found[i] ?? null };
+      })
+    );
   };
 
   // Files dropped on the window (before or while the dialog is open).
@@ -115,15 +130,20 @@ export function UploadDialog() {
 
   const patch = (path: string, p: Partial<Row>) => setRows((rs) => rs.map((r) => (r.path === path ? { ...r, ...p } : r)));
 
-  const todo = rows.filter((r) => r.status === "ready" || r.status === "failed");
-  const toSend = todo.filter((r) => !r.exists || r.replace);
-  const hasFailed = rows.some((r) => r.status === "failed");
+  /** A later row with the same name as an earlier one would replace it on the server. */
+  const isDupe = (r: Row) => rows.findIndex((x) => x.name === r.name && !x.dir) < rows.indexOf(r);
+  // exists === null (couldn't check) is treated like "exists": skipped unless the user picks Replace.
+  const conflicted = (r: Row) => r.exists !== false;
+  const todo = rows.filter((r) => (r.status === "ready" || r.status === "failed") && !r.dir && !isDupe(r));
+  const toSend = todo.filter((r) => !conflicted(r) || r.replace);
+  const checking = rows.some((r) => r.checking);
+  const retrying = toSend.length > 0 && toSend.every((r) => r.status === "failed");
 
   const start = async () => {
     const to = target;
-    if (!to || toSend.length === 0) return;
+    if (!to || toSend.length === 0 || checking) return;
     setBusy(true);
-    for (const r of todo) if (r.exists && !r.replace) patch(r.path, { status: "skipped" });
+    for (const r of todo) if (conflicted(r) && !r.replace) patch(r.path, { status: "skipped" });
     let ok = 0;
     let failed = 0;
     for (const r of toSend) {
@@ -151,7 +171,7 @@ export function UploadDialog() {
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="sm:max-w-lg" onInteractOutside={(e) => busy && e.preventDefault()} onEscapeKeyDown={(e) => busy && e.preventDefault()}>
+      <DialogContent className="sm:max-w-lg" closeDisabled={busy} onInteractOutside={(e) => busy && e.preventDefault()} onEscapeKeyDown={(e) => busy && e.preventDefault()}>
         <DialogHeader>
           <DialogTitle>{t("dialogs.upload.title")}</DialogTitle>
           <DialogDescription className="break-all">{t("dialogs.upload.body", { location })}</DialogDescription>
@@ -176,15 +196,26 @@ export function UploadDialog() {
                     {r.name}
                   </p>
                   <p className={cn("text-xs", r.status === "failed" ? "text-destructive" : "text-muted-foreground")}>
-                    {r.status === "failed" ? r.error : formatBytes(r.size)}
-                    {r.exists && r.status === "ready" && <span className="text-warning"> · {t("dialogs.upload.exists")}</span>}
+                    {r.dir ? (
+                      <span className="text-warning">{t("dialogs.upload.folder")}</span>
+                    ) : isDupe(r) ? (
+                      <span className="text-warning">{t("dialogs.upload.duplicate")}</span>
+                    ) : (
+                      <>
+                        {r.status === "failed" ? r.error : formatBytes(r.size)}
+                        {r.status === "ready" && r.checking && <span> · {t("dialogs.upload.checking")}</span>}
+                        {r.status === "ready" && !r.checking && r.exists === true && <span className="text-warning"> · {t("dialogs.upload.exists")}</span>}
+                        {r.status === "ready" && !r.checking && r.exists === null && <span className="text-warning"> · {t("dialogs.upload.unknown")}</span>}
+                      </>
+                    )}
                   </p>
                 </div>
-                {r.exists && (r.status === "ready" || r.status === "failed") && (
+                {!r.dir && !isDupe(r) && !r.checking && conflicted(r) && (r.status === "ready" || r.status === "failed") && (
                   <ToggleGroup
                     type="single"
                     size="sm"
                     variant="outline"
+                    aria-label={t("dialogs.upload.existsChoice", { name: r.name })}
                     value={r.replace ? "replace" : "skip"}
                     onValueChange={(v) => v && patch(r.path, { replace: v === "replace" })}
                     disabled={busy}
@@ -218,11 +249,11 @@ export function UploadDialog() {
           <Button variant="outline" onClick={close} disabled={busy}>
             {rows.some((r) => r.status === "done") ? t("common.close") : t("common.cancel")}
           </Button>
-          <Button onClick={() => void start()} disabled={busy || toSend.length === 0}>
-            {busy && <Loader2 className="animate-spin" />}
+          <Button onClick={() => void start()} disabled={busy || checking || toSend.length === 0}>
+            {(busy || checking) && <Loader2 className="animate-spin" />}
             {busy
               ? t("dialogs.upload.uploading")
-              : hasFailed
+              : retrying
                 ? t("dialogs.upload.retry", { count: toSend.length })
                 : t("dialogs.upload.start", { count: toSend.length })}
           </Button>

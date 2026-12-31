@@ -88,6 +88,17 @@ export function ConnectionForm({
     return e;
   };
 
+  /** A blocked save or test: move to the first problem, which may be scrolled out of view. */
+  const showErrors = (e: Errors) => {
+    setErrors(e);
+    const first = e.endpoint ? "endpoint" : e.region ? "region" : e.keys ? "ak" : null;
+    if (!first) return false;
+    const el = document.getElementById(`${uid}-${first}`);
+    el?.focus();
+    el?.scrollIntoView({ block: "center" });
+    return true;
+  };
+
   const draft = () => ({
     region: region.trim(),
     endpoint: endpoint.trim().replace(/\/+$/, ""),
@@ -96,9 +107,7 @@ export function ConnectionForm({
   });
 
   const test = async (): Promise<number | null> => {
-    const e = validate();
-    setErrors(e);
-    if (Object.keys(e).length) return null;
+    if (showErrors(validate())) return null;
     setBusy("test");
     setTestResult(null);
     try {
@@ -114,9 +123,7 @@ export function ConnectionForm({
   };
 
   const save = async (skipTest = false) => {
-    const e = validate();
-    setErrors(e);
-    if (Object.keys(e).length) return;
+    if (showErrors(validate())) return;
 
     let count: number | null = null;
     if (keysEntered && !skipTest) {
@@ -290,6 +297,7 @@ export function ConnectionForm({
           {busy === "test" && <Loader2 className="animate-spin" />}
           {busy === "test" ? t("form.testing") : t("form.test")}
         </Button>
+        {editing && !keysEntered && <span className="text-xs text-muted-foreground">{t("form.testNeedsKeys")}</span>}
         {deniedOnly && (
           <Button type="button" variant="link" size="sm" onClick={() => void save(true)} disabled={!!busy}>
             {t("form.saveAnyway")}

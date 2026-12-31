@@ -31,6 +31,8 @@ interface Listing {
   loading: boolean;
   loadingMore: boolean;
   error: string | null;
+  /** "Load more" failed: shown next to the button. */
+  loadMoreError?: string | null;
 }
 
 const EMPTY_LISTING: Listing = { items: [], nextToken: null, loading: false, loadingMore: false, error: null };
@@ -38,6 +40,8 @@ const EMPTY_LISTING: Listing = { items: [], nextToken: null, loading: false, loa
 interface AppState {
   // ── Persisted ────────────────────────────────────────────────
   onboarded: boolean;
+  /** Settings → "Show it again": show the welcome screen at the next start. */
+  welcomeNextStart: boolean;
   connections: Connection[];
   legacySecrets: LegacySecrets;
   theme: ThemeMode;
@@ -145,6 +149,7 @@ export const useStore = create<AppState>()(
 
       return {
         onboarded: false,
+        welcomeNextStart: false,
         connections: [],
         legacySecrets: {},
         theme: "system",
@@ -306,7 +311,7 @@ export const useStore = create<AppState>()(
           if (!c || !selectedBucket || !listing.nextToken || listing.loadingMore) return;
           const request = listingRequest;
           const prefix = prefixOf(path);
-          set({ listing: { ...listing, loadingMore: true } });
+          set({ listing: { ...listing, loadingMore: true, loadMoreError: null } });
           try {
             const result = await s3.listObjects(c, selectedBucket, prefix || undefined, listing.nextToken);
             if (request !== listingRequest) return;
@@ -317,8 +322,7 @@ export const useStore = create<AppState>()(
             }));
           } catch (err) {
             if (request !== listingRequest) return;
-            set((s) => ({ listing: { ...s.listing, loadingMore: false } }));
-            notify.error(i18n.t("explorer.loadMoreFailed"), friendlyError(err).details);
+            set((s) => ({ listing: { ...s.listing, loadingMore: false, loadMoreError: String(err) } }));
           }
         },
 
@@ -374,10 +378,13 @@ export const useStore = create<AppState>()(
           ...state,
           connections,
           legacySecrets: { ...(state.legacySecrets ?? {}), ...secrets },
+          // Settings → "Show it again" takes effect at this start, as it says.
+          ...(state.welcomeNextStart ? { onboarded: false, welcomeNextStart: false } : {}),
         };
       },
       partialize: (s) => ({
         onboarded: s.onboarded,
+        welcomeNextStart: !!s.welcomeNextStart,
         connections: s.connections.map(({ id, name, provider, region, endpoint }) => ({ id, name, provider, region, endpoint })),
         legacySecrets: s.legacySecrets,
         theme: s.theme,

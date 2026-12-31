@@ -1,9 +1,9 @@
-import { open } from "@tauri-apps/plugin-shell";
 import i18n from "@/i18n";
 import { useStore } from "@/store";
 import { s3 } from "@/lib/s3";
 import { notify } from "@/lib/notify";
 import { friendlyError } from "@/lib/errors";
+import { copyText, openExternal } from "@/lib/system";
 import type { FileItem } from "@/types";
 
 const SHARE_LINK_SECONDS = 3600;
@@ -34,21 +34,31 @@ export const itemActions = {
   },
   openInBrowser: async (item: FileItem) => {
     const url = await presign(item);
-    if (url) await open(url);
+    if (url) await openExternal(url);
   },
   copyLink: async (item: FileItem) => {
     const url = await presign(item);
-    if (!url) return;
-    await navigator.clipboard.writeText(url);
-    notify.success(i18n.t("explorer.actions.linkCopied"));
+    if (url) await copyText(url, i18n.t("explorer.actions.linkCopied"));
   },
   copyKey: async (item: FileItem) => {
-    await navigator.clipboard.writeText(item.key);
-    notify.success(i18n.t("explorer.actions.keyCopied"));
+    await copyText(item.key, i18n.t("explorer.actions.keyCopied"));
   },
   /** Asks first; folders cannot be deleted yet (needs recursive delete, S3UB-15). */
   askDelete: (item: FileItem) => {
     if (item.kind !== "file") return;
     useStore.getState().set({ deleteTarget: item });
+  },
+  /**
+   * The Delete key: acts on the selection, not just the focused item. Several
+   * items or a folder need bulk/recursive delete (S3UB-15), so say why
+   * instead of deleting only one of them.
+   */
+  deleteSelection: (focused: FileItem | undefined) => {
+    const { selected, listing } = useStore.getState();
+    if (selected.length > 1) return notify.info(i18n.t("explorer.actions.deleteManySoon"));
+    const item = selected.length === 1 ? listing.items.find((i) => i.key === selected[0]) : focused;
+    if (!item) return;
+    if (item.kind === "folder") return notify.info(i18n.t("explorer.actions.deleteFolderSoon"));
+    itemActions.askDelete(item);
   },
 };

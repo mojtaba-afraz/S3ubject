@@ -82,7 +82,7 @@
   --border: oklch(0.21 0.012 265 / 0.12);
   --input: oklch(0.21 0.012 265 / 0.18);
   --ring: var(--brand);
-  --selection: color-mix(in oklch, var(--brand) 14%, transparent);
+  --selection: color-mix(in oklch, var(--brand) 20%, transparent);
 }
 
 .dark {
@@ -103,7 +103,7 @@
   --warning: oklch(0.82 0.14 80);
   --border: oklch(1 0 0 / 0.1);
   --input: oklch(1 0 0 / 0.16);
-  --selection: color-mix(in oklch, var(--brand) 30%, transparent);
+  --selection: color-mix(in oklch, var(--brand) 36%, transparent);
 }
 
 /* Accent options (Settings → Appearance). White text on each passes 4.5:1. */

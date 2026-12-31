@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 import { useReturnFocus } from "@/hooks/useReturnFocus"
 import { Dialog as DialogPrimitive } from "radix-ui"
@@ -52,11 +53,15 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  closeDisabled = false,
   onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
+  /** While work is running and closing is blocked: don't offer the × either. */
+  closeDisabled?: boolean
 }) {
+  const { t } = useTranslation()
   const returnFocus = useReturnFocus(onCloseAutoFocus)
   return (
     <DialogPortal>
@@ -78,10 +83,11 @@ function DialogContent({
               variant="ghost"
               className="absolute top-2 end-2"
               size="icon-sm"
+              disabled={closeDisabled}
             >
               <XIcon
               />
-              <span className="sr-only">Close</span>
+              <span className="sr-only">{t("common.close")}</span>
             </Button>
           </DialogPrimitive.Close>
         )}

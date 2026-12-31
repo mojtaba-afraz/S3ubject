@@ -16,7 +16,7 @@ import {
 import { useStore } from "@/store";
 import { actions, SEARCH_INPUT_ID } from "@/lib/actions";
 import { modKey } from "@/lib/platform";
-import { notify } from "@/lib/notify";
+import { copyText } from "@/lib/system";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
@@ -61,8 +61,7 @@ export function Toolbar() {
 
   const copyPath = async () => {
     if (!bucket) return;
-    await navigator.clipboard.writeText(`s3://${bucket}/${path.map((p) => p + "/").join("")}`);
-    notify.success(t("toolbar.pathCopied"));
+    await copyText(`s3://${bucket}/${path.map((p) => p + "/").join("")}`, t("toolbar.pathCopied"));
   };
 
   return (

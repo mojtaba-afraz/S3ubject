@@ -62,7 +62,7 @@ export default function App() {
           )}
           <Dialogs />
         </ErrorBoundary>
-        <Toaster position="bottom-right" closeButton />
+        <Toaster position={dir === "rtl" ? "bottom-left" : "bottom-right"} dir={dir} closeButton />
       </TooltipProvider>
     </DirectionProvider>
   );

@@ -119,6 +119,9 @@ export function CommandPalette() {
   );
 }
 
+/** Between two alternative key combinations in the shortcuts list. */
+const OR = "|or|";
+
 export function ShortcutsDialog() {
   const { t } = useTranslation();
   const open = useStore((s) => s.showShortcuts);
@@ -144,8 +147,12 @@ export function ShortcutsDialog() {
       title: t("dialogs.palette.explorer"),
       rows: [
         [t("dialogs.shortcuts.move"), ["↑", "↓"]],
-        [t("dialogs.shortcuts.open"), ["↵"]],
-        [t("dialogs.shortcuts.up"), [modKey, "↑"]],
+        [t("dialogs.shortcuts.firstLast"), ["Home", "End"]],
+        [t("dialogs.shortcuts.extend"), ["⇧", "↑", "↓"]],
+        [t("dialogs.shortcuts.toggle"), ["Space"]],
+        [t("dialogs.shortcuts.open"), isMac ? ["↵", OR, modKey, "↓"] : ["↵"]],
+        [t("dialogs.shortcuts.up"), isMac ? [modKey, "↑"] : [modKey, "↑", OR, "⌫"]],
+        [t("dialogs.shortcuts.menu"), ["⇧", "F10"]],
         [t("dialogs.shortcuts.selectAll"), [modKey, "A"]],
         [t("dialogs.shortcuts.delete"), del],
         [t("dialogs.shortcuts.escape"), ["Esc"]],
@@ -170,9 +177,15 @@ export function ShortcutsDialog() {
                     <dt>{label}</dt>
                     <dd>
                       <KbdGroup>
-                        {keys.map((k) => (
-                          <Kbd key={k}>{k}</Kbd>
-                        ))}
+                        {keys.map((k, i) =>
+                          k === OR ? (
+                            <span key={i} className="px-0.5 text-xs text-muted-foreground">
+                              {t("common.or")}
+                            </span>
+                          ) : (
+                            <Kbd key={i}>{k}</Kbd>
+                          )
+                        )}
                       </KbdGroup>
                     </dd>
                   </div>

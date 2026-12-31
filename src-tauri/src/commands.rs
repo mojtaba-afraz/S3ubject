@@ -286,15 +286,50 @@ pub async fn get_presigned_url(
     Ok(presigned.uri().to_string())
 }
 
-/// Sizes of local files, for the upload list. Missing or unreadable files
-/// get `None`.
+/// A local file picked or dropped for upload.
+#[derive(Debug, Serialize)]
+pub struct LocalFile {
+    /// `None` when the path is missing or unreadable.
+    pub size: Option<u64>,
+    /// A folder: uploading folders is not supported yet.
+    pub dir: bool,
+}
+
+/// Sizes of local files, for the upload list.
 #[tauri::command]
-pub async fn file_sizes(paths: Vec<String>) -> Vec<Option<u64>> {
-    let mut sizes = Vec::with_capacity(paths.len());
+pub async fn file_sizes(paths: Vec<String>) -> Vec<LocalFile> {
+    let mut files = Vec::with_capacity(paths.len());
     for path in paths {
-        sizes.push(tokio::fs::metadata(&path).await.ok().map(|m| m.len()));
+        let meta = tokio::fs::metadata(&path).await.ok();
+        files.push(LocalFile {
+            size: meta.as_ref().filter(|m| m.is_file()).map(|m| m.len()),
+            dir: meta.as_ref().is_some_and(|m| m.is_dir()),
+        });
     }
-    sizes
+    files
+}
+
+/// Whether each key already exists in the bucket, so an upload can warn
+/// before it replaces something. Asks the server (HEAD) instead of trusting
+/// the loaded listing, which may be partial or still loading. `None` means
+/// it could not be checked (e.g. no permission to read the object).
+#[tauri::command]
+pub async fn objects_exist(
+    connection: ConnectionRef,
+    bucket: String,
+    keys: Vec<String>,
+) -> Result<Vec<Option<bool>>, String> {
+    let client = client_for(&connection).await?;
+    let mut found = Vec::with_capacity(keys.len());
+    for key in keys {
+        let result = client.head_object().bucket(&bucket).key(&key).send().await;
+        found.push(match result {
+            Ok(_) => Some(true),
+            Err(err) if err.as_service_error().is_some_and(|e| e.is_not_found()) => Some(false),
+            Err(_) => None,
+        });
+    }
+    Ok(found)
 }
 
 #[derive(Debug, Serialize)]

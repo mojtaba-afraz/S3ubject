@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { open } from "@tauri-apps/plugin-shell";
 import { getVersion } from "@tauri-apps/api/app";
 import { useEffect, useState } from "react";
 import { Check, ExternalLink, Monitor, Moon, Sun } from "lucide-react";
@@ -16,6 +15,7 @@ import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { LogoMark, Wordmark } from "@/components/brand/Logo";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { openExternal } from "@/lib/system";
 import type { AccentColor, ThemeMode } from "@/types";
 
 export function SettingsScreen() {
@@ -23,6 +23,7 @@ export function SettingsScreen() {
   const theme = useStore((s) => s.theme);
   const accent = useStore((s) => s.accent);
   const language = useStore((s) => s.language);
+  const welcomeNextStart = useStore((s) => s.welcomeNextStart);
   const set = useStore((s) => s.set);
   const [version, setVersion] = useState("");
   useEffect(() => {
@@ -96,16 +97,22 @@ export function SettingsScreen() {
 
           <Section title={t("settings.general")}>
             <Row label={t("settings.welcome")} description={t("settings.welcomeBody")}>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  set({ onboarded: false });
-                  notify.info(t("settings.welcomeDone"));
-                }}
-              >
-                {t("settings.welcomeAction")}
-              </Button>
+              {welcomeNextStart ? (
+                <Button variant="outline" size="sm" onClick={() => set({ welcomeNextStart: false })}>
+                  {t("settings.welcomeUndo")}
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    set({ welcomeNextStart: true });
+                    notify.info(t("settings.welcomeDone"));
+                  }}
+                >
+                  {t("settings.welcomeAction")}
+                </Button>
+              )}
             </Row>
             <Row label={t("nav.shortcuts")} description={t("settings.shortcutsBody")}>
               <Button variant="outline" size="sm" onClick={actions.shortcuts}>
@@ -124,10 +131,10 @@ export function SettingsScreen() {
               </div>
             </div>
             <div className="flex flex-wrap gap-2 pt-3 pb-3">
-              <Button variant="outline" size="sm" onClick={() => void open(APP_WEBSITE_URL)}>
+              <Button variant="outline" size="sm" onClick={() => void openExternal(APP_WEBSITE_URL)}>
                 <ExternalLink /> {t("settings.website")}
               </Button>
-              <Button variant="outline" size="sm" onClick={() => void open(APP_REPO_URL)}>
+              <Button variant="outline" size="sm" onClick={() => void openExternal(APP_REPO_URL)}>
                 <ExternalLink /> {t("settings.source")}
               </Button>
             </div>

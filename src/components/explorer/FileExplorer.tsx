@@ -1,9 +1,14 @@
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FolderOpen, Loader2, PlugZap, Plus, SearchX, Upload } from "lucide-react";
 import { useStore, visibleItems, prefixOf } from "@/store";
 import { actions } from "@/lib/actions";
 import { formatDate } from "@/lib/format";
+import { friendlyError } from "@/lib/errors";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { bucketNameProblem } from "@/lib/constants";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorBlock } from "@/components/common/EmptyState";
 import { BucketIcon, ProviderBadge } from "@/components/common/icons";
@@ -17,9 +22,17 @@ export function FileExplorer() {
   const bucket = useStore((s) => s.selectedBucket);
   const detailsOpen = useStore((s) => s.detailsOpen);
   const hasBucket = !!(connId && bucket && connections.some((c) => c.id === connId));
+  const path = useStore((s) => s.path);
+  const { t } = useTranslation();
 
   return (
     <>
+      {/* The bucket picker has its own visible h1; elsewhere name the place for screen readers. */}
+      {(connections.length === 0 || hasBucket) && (
+        <h1 className="sr-only">
+          {hasBucket ? t("explorer.listLabel", { location: `${bucket}/${prefixOf(path)}` }) : t("explorer.noConnection.title")}
+        </h1>
+      )}
       <Toolbar />
       <div className="relative flex min-h-0 flex-1">
         <section data-tour="explorer" className="relative min-w-0 flex-1 overflow-auto">
@@ -69,7 +82,10 @@ function ChooseBucket() {
       </div>
 
       {state?.status === "error" ? (
-        <ErrorBlock error={state.error} title={t("nav.bucketsFailed")} onRetry={() => void loadBuckets(conn.id)} />
+        <div className="space-y-4">
+          <ErrorBlock error={state.error} title={t("nav.bucketsFailed")} onRetry={() => void loadBuckets(conn.id)} />
+          <OpenByName onOpen={(name) => openBucket(conn.id, name)} />
+        </div>
       ) : !buckets ? (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
           {Array.from({ length: 6 }, (_, i) => (
@@ -109,6 +125,59 @@ function ChooseBucket() {
   );
 }
 
+/**
+ * Keys limited to some buckets can't list them, so every way in that depends
+ * on the bucket list is closed: let the user type the name instead.
+ */
+function OpenByName({ onOpen }: { onOpen: (name: string) => void }) {
+  const { t } = useTranslation();
+  const id = useId();
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <form
+      noValidate
+      className="rounded-lg border bg-card p-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const v = name.trim();
+        const problem = bucketNameProblem(v);
+        if (problem) return setError(t(problem));
+        onOpen(v);
+      }}
+    >
+      <Label htmlFor={id}>{t("explorer.openByName.label")}</Label>
+      <p id={`${id}-help`} className="mt-1 text-xs text-muted-foreground">
+        {t("explorer.openByName.help")}
+      </p>
+      <div className="mt-2 flex gap-2">
+        <Input
+          id={id}
+          value={name}
+          dir="ltr"
+          className="font-mono"
+          spellCheck={false}
+          autoCapitalize="off"
+          aria-invalid={!!error}
+          aria-describedby={error ? `${id}-err` : `${id}-help`}
+          onChange={(e) => {
+            setName(e.target.value);
+            setError(null);
+          }}
+        />
+        <Button type="submit" variant="outline">
+          {t("explorer.openByName.open")}
+        </Button>
+      </div>
+      {error && (
+        <p id={`${id}-err`} className="mt-1.5 text-xs text-destructive">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
 function Listing() {
   const { t } = useTranslation();
   const listing = useStore((s) => s.listing);
@@ -117,7 +186,6 @@ function Listing() {
   const sortDir = useStore((s) => s.sortDir);
   const viewMode = useStore((s) => s.viewMode);
   const loadFiles = useStore((s) => s.loadFiles);
-  const loadMore = useStore((s) => s.loadMore);
   const set = useStore((s) => s.set);
   const items = visibleItems({ listing, search, sortField, sortDir });
 
@@ -139,11 +207,18 @@ function Listing() {
     );
   }
   if (items.length === 0) {
+    // On a partly loaded folder the search only saw what is loaded: say so, and keep "Load more".
+    const partial = !!listing.nextToken;
     return (
-      <EmptyState icon={<SearchX />} title={t("explorer.noResults.title", { query: search.trim() })} body={t("explorer.noResults.body")}>
+      <EmptyState
+        icon={<SearchX />}
+        title={t("explorer.noResults.title", { query: search.trim() })}
+        body={partial ? t("explorer.noResults.partial", { count: listing.items.length }) : t("explorer.noResults.body")}
+      >
         <Button variant="outline" onClick={() => set({ search: "" })}>
           {t("toolbar.clearSearch")}
         </Button>
+        {partial && <LoadMore />}
       </EmptyState>
     );
   }
@@ -154,13 +229,31 @@ function Listing() {
       {listing.nextToken && (
         <div className="flex flex-col items-center gap-2 px-4 pt-4 text-xs text-muted-foreground">
           <span>{t("explorer.partial", { count: listing.items.length })}</span>
-          <Button variant="outline" size="sm" onClick={() => void loadMore()} disabled={listing.loadingMore}>
-            {listing.loadingMore && <Loader2 className="animate-spin" />}
-            {t("explorer.loadMore")}
-          </Button>
+          <LoadMore />
         </div>
       )}
     </div>
+  );
+}
+
+/** "Load more", with its error shown right here (not only as a toast). */
+function LoadMore() {
+  const { t } = useTranslation();
+  const listing = useStore((s) => s.listing);
+  const loadMore = useStore((s) => s.loadMore);
+  const error = listing.loadMoreError ? friendlyError(listing.loadMoreError) : null;
+  return (
+    <>
+      {error && (
+        <p role="alert" className="text-xs text-destructive">
+          {t("explorer.loadMoreFailed")}: {error.message}
+        </p>
+      )}
+      <Button variant="outline" size="sm" onClick={() => void loadMore()} disabled={listing.loadingMore}>
+        {listing.loadingMore && <Loader2 className="animate-spin" />}
+        {error ? t("common.retry") : t("explorer.loadMore")}
+      </Button>
+    </>
   );
 }
 

@@ -79,7 +79,9 @@ export function installMockBackend() {
         case "preview_object_text":
           return { text: `# ${args.key}\n\nSample text preview from the mock backend.\n`, truncated: false };
         case "file_sizes":
-          return (args.paths as unknown as string[]).map(() => 12_345);
+          return (args.paths as unknown as string[]).map((p) => ({ size: p.endsWith("/") ? null : 12_345, dir: p.endsWith("/") }));
+        case "objects_exist":
+          return (args.keys as unknown as string[]).map((k) => (buckets[args.bucket] ?? []).some((o) => o.key === k));
         case "plugin:app|version":
           return "0.1.0";
         default:

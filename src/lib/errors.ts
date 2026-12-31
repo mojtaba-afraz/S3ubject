@@ -15,12 +15,14 @@ const RULES: Array<[RegExp, string]> = [
   [/InvalidAccessKeyId|SignatureDoesNotMatch|InvalidToken|AuthorizationHeaderMalformed/i, "errors.badKeys"],
   [/AccessDenied|Forbidden|\b403\b/i, "errors.denied"],
   [/NoSuchBucket/i, "errors.noBucket"],
-  [/NoSuchKey|\b404\b/i, "errors.noObject"],
+  [/NoSuchKey/i, "errors.noObject"],
+  // A bare 404 is also what a wrong endpoint path returns, so it gets its own words.
+  [/\b404\b|NotFound/i, "errors.notFound"],
   [/BucketAlreadyExists|BucketAlreadyOwnedByYou/i, "errors.bucketTaken"],
   [/InvalidBucketName/i, "errors.bucketName"],
   [/BucketNotEmpty/i, "errors.bucketNotEmpty"],
   [/dispatch failure|connection refused|dns error|failed to lookup|timed? ?out|Connection reset|io error|tcp connect/i, "errors.unreachable"],
-  [/certificate|tls|ssl/i, "errors.tls"],
+  [/certificate|\btls\b|\bssl\b/i, "errors.tls"],
   [/NotImplemented|not implemented/i, "errors.notSupported"],
 ];
 

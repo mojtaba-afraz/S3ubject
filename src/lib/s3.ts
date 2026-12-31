@@ -127,8 +127,12 @@ export const s3 = {
       maxBytes,
     }),
 
-  /** Sizes of local files picked for upload (null when unreadable). */
-  fileSizes: (paths: string[]) => invoke<(number | null)[]>("file_sizes", { paths }),
+  /** Local files picked for upload: size (null when unreadable) and whether it is a folder. */
+  fileSizes: (paths: string[]) => invoke<{ size: number | null; dir: boolean }[]>("file_sizes", { paths }),
+
+  /** Whether each key already exists (asks the server); null = couldn't check. */
+  objectsExist: (conn: Connection, bucket: string, keys: string[]) =>
+    call<(boolean | null)[]>("objects_exist", { connection: toRef(conn), bucket, keys }),
 
   getPresignedUrl: (
     conn: Connection,

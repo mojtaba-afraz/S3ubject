@@ -12,6 +12,7 @@ type Step = "welcome" | "connect" | "done";
 export function Onboarding() {
   const { t } = useTranslation();
   const set = useStore((s) => s.set);
+  const hasConnections = useStore((s) => s.connections.length > 0);
   const [step, setStep] = useState<Step>("welcome");
   const [saved, setSaved] = useState<SavedResult | null>(null);
 
@@ -43,7 +44,7 @@ export function Onboarding() {
               </ul>
               <div className="mt-10 flex flex-col items-center gap-2">
                 <Button size="lg" className="px-5" onClick={() => setStep("connect")} autoFocus>
-                  {t("onboarding.start")}
+                  {hasConnections ? t("onboarding.startMore") : t("onboarding.start")}
                 </Button>
                 <Button variant="ghost" onClick={() => finish(false)}>
                   {t("onboarding.skip")}
@@ -75,10 +76,12 @@ export function Onboarding() {
           {step === "done" && saved && (
             <div className="text-center">
               <CheckCircle2 className="mx-auto mb-5 size-14 text-success" aria-hidden />
-              <h1 className="text-2xl font-semibold tracking-tight">{t("onboarding.doneTitle")}</h1>
+              <h1 className="text-2xl font-semibold tracking-tight">
+                {saved.bucketCount == null ? t("onboarding.doneTitleSaved") : t("onboarding.doneTitle")}
+              </h1>
               <p className="mt-2 text-muted-foreground">
                 {saved.bucketCount == null
-                  ? saved.connection.name
+                  ? t("onboarding.doneNoList", { name: saved.connection.name })
                   : t("onboarding.doneBody", { name: saved.connection.name, count: saved.bucketCount })}
               </p>
               <div className="mt-8 flex flex-col items-center gap-2">
