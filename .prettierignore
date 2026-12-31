@@ -1,0 +1,11 @@
+dist
+target
+src-tauri/target
+src-tauri/gen
+node_modules
+pnpm-lock.yaml
+src/components/ui
+src/lib/bindings.ts
+design-system
+.github/assets
+*.md
