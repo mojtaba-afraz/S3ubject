@@ -18,16 +18,22 @@ pub fn run() {
             commands::test_connection,
             commands::create_bucket,
             commands::create_folder,
+            commands::file_sizes,
+            commands::preview_object_text,
             credentials::save_credentials,
             credentials::delete_credentials,
             credentials::has_credentials,
         ])
         .setup(|app| {
+            // Debug builds: S3UBJECT_DEVTOOLS=1 opens the web inspector at start.
             #[cfg(debug_assertions)]
-            {
-                let window = app.get_webview_window("main").unwrap();
-                window.open_devtools();
+            if std::env::var_os("S3UBJECT_DEVTOOLS").is_some() {
+                if let Some(window) = app.get_webview_window("main") {
+                    window.open_devtools();
+                }
             }
+            #[cfg(not(debug_assertions))]
+            let _ = app;
             Ok(())
         })
         .run(tauri::generate_context!())

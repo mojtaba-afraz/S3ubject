@@ -1,81 +1,94 @@
-import type {
-  Provider,
-  ProviderId,
-  FileTypeInfo,
-  FileTypeKey,
-  User,
-} from "@/types";
+import {
+  FileArchive,
+  FileCode2,
+  FileJson2,
+  FileText,
+  FileVideo2,
+  File as FileIcon,
+  FileImage,
+  FileAudio2,
+  FileSpreadsheet,
+  type LucideIcon,
+} from "lucide-react";
+import type { ProviderId, AccentColor } from "@/types";
 
-export const PROVIDERS: Record<ProviderId, Provider> = {
-  aws: { name: "AWS S3", color: "#FF9900", grad: "#FF6B00,#FFB800", abbr: "S3" },
-  r2: { name: "Cloudflare R2", color: "#F48120", grad: "#E05A00,#FFA040", abbr: "R2" },
-  b2: { name: "Backblaze B2", color: "#E33B27", grad: "#C02010,#FF5A40", abbr: "B2" },
-  minio: { name: "MinIO", color: "#C72C48", grad: "#A01030,#E05070", abbr: "MN" },
-  do: { name: "DigitalOcean", color: "#0080FF", grad: "#0050CC,#40A0FF", abbr: "DO" },
-  wasabi: { name: "Wasabi", color: "#3DB843", grad: "#208830,#60D060", abbr: "WB" },
-  custom: { name: "Custom Endpoint", color: "#8866FF", grad: "#5533CC,#AA88FF", abbr: "CS" },
-};
+export const APP_REPO_URL = "https://github.com/mojtaba-afraz/S3ubject";
+export const APP_WEBSITE_URL = "https://s3ubject.ir";
 
-export const FILE_TYPES: Record<FileTypeKey, Omit<FileTypeInfo, "key">> = {
-  image: { exts: ["jpg", "jpeg", "png", "webp", "gif", "svg"], color: "#FF9F58", icon: "🖼" },
-  video: { exts: ["mp4", "mov", "avi", "mkv"], color: "#7B8FE8", icon: "🎬" },
-  code: { exts: ["js", "ts", "jsx", "tsx", "css", "html", "py"], color: "#58D9B8", icon: "</>" },
-  json: { exts: ["json"], color: "#A8E858", icon: "{}" },
-  text: { exts: ["md", "txt", "csv", "xml"], color: "#58B8E8", icon: "T" },
-  archive: { exts: ["zip", "gz", "tar", "rar"], color: "#E88858", icon: "▦" },
-  pdf: { exts: ["pdf"], color: "#E85858", icon: "P" },
-  other: { exts: [], color: "rgba(255,255,255,0.4)", icon: "◻" },
-};
-
-export function getFileType(ext = ""): FileTypeInfo {
-  for (const [key, info] of Object.entries(FILE_TYPES)) {
-    if (key === "other") continue;
-    if (info.exts.includes(ext.toLowerCase())) {
-      return { ...info, key: key as FileTypeKey };
-    }
-  }
-  return { ...FILE_TYPES.other, key: "other" };
+export interface Provider {
+  name: string;
+  /** Two-letter monogram on the provider badge. */
+  abbr: string;
+  color: string;
+  /** Region filled in when the provider is picked. */
+  defaultRegion: string;
+  /** S3-compatible services need their own endpoint; AWS does not. */
+  needsEndpoint: boolean;
+  /** Example endpoint shown as a placeholder (not filled in). */
+  endpointExample?: string;
+  regionExample?: string;
 }
 
-export const ACCENT_COLORS: Record<string, string> = {
-  cobalt: "oklch(65% 0.22 245)",
-  violet: "oklch(65% 0.22 295)",
-  emerald: "oklch(65% 0.18 155)",
-  rose: "oklch(65% 0.22 15)",
+export const PROVIDERS: Record<ProviderId, Provider> = {
+  aws: { name: "AWS S3", abbr: "S3", color: "#E8890C", defaultRegion: "us-east-1", needsEndpoint: false, regionExample: "eu-central-1" },
+  r2: { name: "Cloudflare R2", abbr: "R2", color: "#F38020", defaultRegion: "auto", needsEndpoint: true, endpointExample: "https://<account-id>.r2.cloudflarestorage.com" },
+  b2: { name: "Backblaze B2", abbr: "B2", color: "#D9322A", defaultRegion: "us-west-004", needsEndpoint: true, endpointExample: "https://s3.us-west-004.backblazeb2.com" },
+  minio: { name: "MinIO", abbr: "MN", color: "#C72C48", defaultRegion: "us-east-1", needsEndpoint: true, endpointExample: "http://localhost:9000" },
+  do: { name: "DigitalOcean Spaces", abbr: "DO", color: "#0069FF", defaultRegion: "nyc3", needsEndpoint: true, endpointExample: "https://nyc3.digitaloceanspaces.com" },
+  wasabi: { name: "Wasabi", abbr: "WB", color: "#2E9D37", defaultRegion: "us-east-1", needsEndpoint: true, endpointExample: "https://s3.wasabisys.com" },
+  custom: { name: "Other S3-compatible", abbr: "S3", color: "#6B5BD6", defaultRegion: "us-east-1", needsEndpoint: true, endpointExample: "https://s3.example.com" },
 };
 
-export const DEFAULT_USER: User = {
-  name: "User",
-  email: "",
-  plan: "Free",
-  avatar: "U",
-  storageUsed: 0,
-  storageTotal: 0,
-  joined: new Date().toLocaleDateString("en-US", { month: "short", year: "numeric" }),
-  apiKey: "",
+export const PROVIDER_ORDER: ProviderId[] = ["aws", "r2", "b2", "minio", "do", "wasabi", "custom"];
+
+export type FileTypeKey = "image" | "video" | "audio" | "code" | "json" | "text" | "sheet" | "archive" | "pdf" | "other";
+
+interface FileTypeInfo {
+  exts: string[];
+  icon: LucideIcon;
+  /** Tailwind text color class for the icon tint. */
+  tint: string;
+}
+
+export const FILE_TYPES: Record<FileTypeKey, FileTypeInfo> = {
+  image: { exts: ["jpg", "jpeg", "png", "webp", "gif", "svg", "avif", "bmp", "ico", "heic"], icon: FileImage, tint: "text-violet-500" },
+  video: { exts: ["mp4", "mov", "avi", "mkv", "webm", "m4v"], icon: FileVideo2, tint: "text-indigo-500" },
+  audio: { exts: ["mp3", "wav", "flac", "ogg", "m4a", "aac"], icon: FileAudio2, tint: "text-pink-500" },
+  code: { exts: ["js", "ts", "jsx", "tsx", "css", "html", "py", "go", "rs", "java", "rb", "php", "sh", "yml", "yaml", "toml", "sql"], icon: FileCode2, tint: "text-teal-500" },
+  json: { exts: ["json", "jsonl", "ndjson"], icon: FileJson2, tint: "text-lime-600" },
+  text: { exts: ["md", "txt", "log", "xml", "ini", "env"], icon: FileText, tint: "text-sky-500" },
+  sheet: { exts: ["csv", "tsv", "xlsx", "xls"], icon: FileSpreadsheet, tint: "text-emerald-600" },
+  archive: { exts: ["zip", "gz", "tar", "rar", "7z", "tgz", "bz2", "zst"], icon: FileArchive, tint: "text-amber-600" },
+  pdf: { exts: ["pdf"], icon: FileText, tint: "text-red-500" },
+  other: { exts: [], icon: FileIcon, tint: "text-muted-foreground" },
 };
 
-export const TOUR_STEPS = [
-  { target: "[data-tour='sidebar']", title: "Sidebar Navigator", body: "Switch between Explorer, Connections, and Account. Expand connections to browse buckets." },
-  { target: "[data-tour='toolbar']", title: "Toolbar", body: "Upload files, toggle list/grid view, open the command palette, and search across buckets." },
-  { target: "[data-tour='explorer']", title: "File Explorer", body: "Browse objects. Click to preview, right-click for options, ⌘+click to multi-select, drag files to upload." },
-  { target: "[data-tour='statusbar']", title: "Status Bar", body: "See real-time storage stats, active transfers, and connection health at a glance." },
-  { target: "[data-tour='add-connection']", title: "Add Connection", body: "Connect any S3-compatible storage — AWS, R2, B2, MinIO, DigitalOcean, Wasabi, or a custom endpoint." },
-];
+export function getFileType(ext = ""): FileTypeKey {
+  const e = ext.toLowerCase();
+  for (const [key, info] of Object.entries(FILE_TYPES) as [FileTypeKey, FileTypeInfo][]) {
+    if (info.exts.includes(e)) return key;
+  }
+  return "other";
+}
 
-export const KEYBOARD_SHORTCUTS = [
-  { keys: ["⌘", "K"], label: "Command palette" },
-  { keys: ["⌘", "/"], label: "Keyboard shortcuts" },
-  { keys: ["↑", "↓"], label: "Navigate files" },
-  { keys: ["Space"], label: "Quick preview" },
-  { keys: ["Enter"], label: "Open file / folder" },
-  { keys: ["Delete"], label: "Delete selected" },
-  { keys: ["⌘", "A"], label: "Select all" },
-  { keys: ["⌘", "U"], label: "Upload" },
-  { keys: ["⌘", "N"], label: "New connection" },
-  { keys: ["⌘", "G"], label: "Grid view" },
-  { keys: ["⌘", "L"], label: "List view" },
-  { keys: ["⌘", "F"], label: "Focus search" },
-  { keys: ["⌘", "↑"], label: "Go up a folder" },
-  { keys: ["Esc"], label: "Close / dismiss" },
-];
+/** Types the details panel can show as text (read from the start of the object). */
+export const TEXT_PREVIEW_TYPES: FileTypeKey[] = ["code", "json", "text", "sheet"];
+export const TEXT_PREVIEW_BYTES = 64 * 1024;
+
+export const ACCENTS: AccentColor[] = ["cobalt", "violet", "emerald", "rose"];
+/** Swatch colors for the accent picker; match [data-accent] in index.css. */
+export const ACCENT_SWATCH: Record<AccentColor, string> = {
+  cobalt: "oklch(0.545 0.2 258)",
+  violet: "oklch(0.53 0.22 293)",
+  emerald: "oklch(0.52 0.13 160)",
+  rose: "oklch(0.56 0.21 14)",
+};
+
+/** S3 bucket naming rules (the common subset all providers accept). */
+export function bucketNameProblem(name: string): string | null {
+  if (name.length < 3 || name.length > 63) return "dialogs.createBucket.errLength";
+  if (!/^[a-z0-9.-]+$/.test(name)) return "dialogs.createBucket.errChars";
+  if (!/^[a-z0-9]/.test(name) || !/[a-z0-9]$/.test(name)) return "dialogs.createBucket.errEdges";
+  if (/\.\./.test(name) || /^\d+\.\d+\.\d+\.\d+$/.test(name)) return "dialogs.createBucket.errDots";
+  return null;
+}

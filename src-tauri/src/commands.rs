@@ -4,6 +4,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::credentials::{self, Credentials};
 
+/// Full error text, including the S3 error code (e.g. `InvalidAccessKeyId`),
+/// instead of the SDK's bare "service error". The frontend maps known codes
+/// to plain words and keeps this text as "details".
+fn describe<E: std::error::Error>(err: E) -> String {
+    aws_sdk_s3::error::DisplayErrorContext(err).to_string()
+}
+
 /// A saved connection, as the frontend knows it: no keys. The keys are
 /// loaded from the system keychain by `id`.
 #[derive(Debug, Deserialize)]
@@ -94,11 +101,7 @@ async fn client_for(connection: &ConnectionRef) -> Result<Client, String> {
 }
 
 async fn fetch_buckets(client: &Client) -> Result<Vec<BucketInfo>, String> {
-    let response = client
-        .list_buckets()
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
+    let response = client.list_buckets().send().await.map_err(describe)?;
 
     let buckets = response
         .buckets()
@@ -146,7 +149,7 @@ pub async fn list_objects(
         req = req.continuation_token(token);
     }
 
-    let response = req.send().await.map_err(|e| e.to_string())?;
+    let response = req.send().await.map_err(describe)?;
 
     let objects = response
         .contents()
@@ -181,9 +184,7 @@ pub async fn upload_object(
     file_path: String,
 ) -> Result<String, String> {
     let client = client_for(&connection).await?;
-    let body = tokio::fs::read(&file_path)
-        .await
-        .map_err(|e| e.to_string())?;
+    let body = tokio::fs::read(&file_path).await.map_err(describe)?;
 
     client
         .put_object()
@@ -192,7 +193,7 @@ pub async fn upload_object(
         .body(body.into())
         .send()
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(describe)?;
 
     Ok(format!("Uploaded {key} to {bucket}"))
 }
@@ -210,7 +211,7 @@ pub async fn delete_object(
         .key(&key)
         .send()
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(describe)?;
     Ok(())
 }
 
@@ -231,7 +232,7 @@ pub async fn create_bucket(connection: ConnectionRef, name: String) -> Result<()
         req = req.create_bucket_configuration(cfg);
     }
 
-    req.send().await.map_err(|e| e.to_string())?;
+    req.send().await.map_err(describe)?;
     Ok(())
 }
 
@@ -256,7 +257,7 @@ pub async fn create_folder(
         .body(aws_sdk_s3::primitives::ByteStream::from_static(b""))
         .send()
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(describe)?;
     Ok(())
 }
 
@@ -271,8 +272,8 @@ pub async fn get_presigned_url(
     use std::time::Duration;
 
     let client = client_for(&connection).await?;
-    let presigning_config = PresigningConfig::expires_in(Duration::from_secs(expires_in_seconds))
-        .map_err(|e| e.to_string())?;
+    let presigning_config =
+        PresigningConfig::expires_in(Duration::from_secs(expires_in_seconds)).map_err(describe)?;
 
     let presigned = client
         .get_object()
@@ -280,7 +281,62 @@ pub async fn get_presigned_url(
         .key(&key)
         .presigned(presigning_config)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(describe)?;
 
     Ok(presigned.uri().to_string())
+}
+
+/// Sizes of local files, for the upload list. Missing or unreadable files
+/// get `None`.
+#[tauri::command]
+pub async fn file_sizes(paths: Vec<String>) -> Vec<Option<u64>> {
+    let mut sizes = Vec::with_capacity(paths.len());
+    for path in paths {
+        sizes.push(tokio::fs::metadata(&path).await.ok().map(|m| m.len()));
+    }
+    sizes
+}
+
+#[derive(Debug, Serialize)]
+pub struct TextPreview {
+    pub text: String,
+    /// The object is longer than what was read.
+    pub truncated: bool,
+}
+
+/// The first `max_bytes` of an object as text, for the preview panel. Read
+/// in Rust because a browser fetch of a presigned URL is blocked by CORS on
+/// most providers.
+#[tauri::command]
+pub async fn preview_object_text(
+    connection: ConnectionRef,
+    bucket: String,
+    key: String,
+    max_bytes: u64,
+) -> Result<TextPreview, String> {
+    let client = client_for(&connection).await?;
+    let max_bytes = max_bytes.clamp(1, 1024 * 1024);
+    let response = client
+        .get_object()
+        .bucket(&bucket)
+        .key(&key)
+        .range(format!("bytes=0-{}", max_bytes - 1))
+        .send()
+        .await
+        .map_err(describe)?;
+    let total = response
+        .content_range()
+        .and_then(|r| r.rsplit('/').next())
+        .and_then(|n| n.parse::<u64>().ok());
+    let bytes = response
+        .body
+        .collect()
+        .await
+        .map_err(describe)?
+        .into_bytes();
+    let truncated = total.map_or(bytes.len() as u64 >= max_bytes, |t| t > bytes.len() as u64);
+    Ok(TextPreview {
+        text: String::from_utf8_lossy(&bytes).into_owned(),
+        truncated,
+    })
 }

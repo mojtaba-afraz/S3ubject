@@ -1,185 +1,82 @@
-import React, { useEffect, useCallback } from "react";
-import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { useEffect } from "react";
+import { DirectionProvider } from "@/components/ui/direction";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { Toaster } from "@/components/ui/sonner";
 import { useStore } from "@/store";
+import { useAppearance } from "@/hooks/useAppearance";
+import { useGlobalShortcuts } from "@/hooks/useGlobalShortcuts";
+import { useFileDrop } from "@/hooks/useFileDrop";
+import { Sidebar } from "@/components/shell/Sidebar";
+import { StatusBar } from "@/components/shell/StatusBar";
+import { FileExplorer } from "@/components/explorer/FileExplorer";
+import { ConnectionsScreen } from "@/components/connections/ConnectionsScreen";
+import { SettingsScreen } from "@/components/settings/SettingsScreen";
+import { Onboarding } from "@/components/onboarding/Onboarding";
+import { Tour } from "@/components/onboarding/Tour";
+import { Dialogs } from "@/components/dialogs/Dialogs";
+import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 
-import { Onboarding } from "@/components/Onboarding";
-import { Sidebar } from "@/components/Sidebar";
-import { Toolbar } from "@/components/Toolbar";
-import { StatusBar } from "@/components/StatusBar";
-import { TourOverlay } from "@/components/TourOverlay";
-import { ToastContainer } from "@/components/ui/Toast";
-
-import { FileExplorer } from "@/components/screens/FileExplorer";
-import { Connections } from "@/components/screens/Connections";
-import { Account } from "@/components/screens/Account";
-
-import { UploadModal } from "@/components/modals/UploadModal";
-import { AddConnectionModal } from "@/components/modals/AddConnectionModal";
-import { PreviewPanel } from "@/components/modals/PreviewPanel";
-import { CommandPalette } from "@/components/modals/CommandPalette";
-import { TweaksPanel } from "@/components/modals/TweaksPanel";
-import { ShortcutsOverlay } from "@/components/modals/ShortcutsOverlay";
-import { CreateBucketModal } from "@/components/modals/CreateBucketModal";
-import { NewFolderModal } from "@/components/modals/NewFolderModal";
+/** After a crash: close every dialog and overlay so the app is usable again. */
+function closeEverything() {
+  useStore.getState().set({
+    connectionDialog: null,
+    createBucketFor: null,
+    showNewFolder: false,
+    showUpload: false,
+    showPalette: false,
+    showShortcuts: false,
+    deleteTarget: null,
+    removeConnectionTarget: null,
+    tourStep: null,
+  });
+}
 
 export default function App() {
-  const {
-    onboarded,
-    screen,
-    showUpload,
-    setShowUpload,
-    showAddConnection,
-    setShowAddConnection,
-    showCommandPalette,
-    setShowCommandPalette,
-    showShortcuts,
-    setShowShortcuts,
-    showTweaks,
-    showCreateBucket,
-    setShowCreateBucket,
-    showNewFolder,
-    setShowNewFolder,
-    previewFile,
-    setShowCommandPalette: openCmd,
-    setShowUpload: openUpload,
-    setShowAddConnection: openConn,
-    setViewMode,
-    setScreen,
-    setSearchQuery,
-  } = useStore();
+  const { dir } = useAppearance();
+  const onboarded = useStore((s) => s.onboarded);
+  const screen = useStore((s) => s.screen);
 
-  // Global keyboard shortcuts
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      const meta = e.metaKey || e.ctrlKey;
-
-      if (e.key === "k" && meta) {
-        e.preventDefault();
-        openCmd(true);
-        return;
-      }
-      if (e.key === "/" && meta) {
-        e.preventDefault();
-        useStore.getState().setShowShortcuts(true);
-        return;
-      }
-      if (e.key === "u" && meta) {
-        e.preventDefault();
-        openUpload(true);
-        return;
-      }
-      if (e.key === "n" && meta) {
-        e.preventDefault();
-        openConn(true);
-        return;
-      }
-      if (e.key === "g" && meta) {
-        e.preventDefault();
-        setViewMode("grid");
-        return;
-      }
-      if (e.key === "l" && meta) {
-        e.preventDefault();
-        setViewMode("list");
-        return;
-      }
-      if (e.key === "f" && meta) {
-        e.preventDefault();
-        (document.querySelector("input[placeholder='Search…']") as HTMLInputElement)?.focus();
-        return;
-      }
-    },
-    [openCmd, openUpload, openConn, setViewMode]
-  );
-
-  useEffect(() => {
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handleKeyDown]);
-
-  // Global native drag-drop: captures file paths when modal is not yet open.
-  // When the modal IS open, its own onDragDropEvent listener handles the drop.
-  useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    getCurrentWebviewWindow()
-      .onDragDropEvent((event) => {
-        const p = event.payload;
-        if (p.type === "enter" || p.type === "over") {
-          useStore.getState().setDragOver(true);
-        } else if (p.type === "drop") {
-          useStore.getState().setDragOver(false);
-          if (!useStore.getState().showUpload) {
-            const paths = "paths" in p ? (p.paths as string[]) : [];
-            if (paths.length > 0) {
-              useStore.getState().setPendingDropPaths(paths);
-            }
-            useStore.getState().setShowUpload(true);
-          }
-        } else {
-          useStore.getState().setDragOver(false);
-        }
-      })
-      .then((fn) => { unlisten = fn; });
-    return () => { unlisten?.(); };
-  }, []);
+  useGlobalShortcuts(onboarded);
+  useFileDrop();
+  useRestoreSession(onboarded);
 
   return (
-    <div
-      style={{
-        width: "100%",
-        height: "100%",
-        display: "flex",
-        flexDirection: "column",
-        overflow: "hidden",
-      }}
-    >
-      {/* Onboarding */}
-      {!onboarded && <Onboarding />}
-
-      {/* Main layout */}
-      {onboarded && (
-        <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
-          {/* Sidebar */}
-          <Sidebar />
-
-          {/* Main content column */}
-          <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", minWidth: 0 }}>
-            {/* Toolbar */}
-            <Toolbar />
-
-            {/* Screen + preview panel row */}
-            <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
-              {/* Screen content */}
-              <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
-                {screen === "explorer" && <FileExplorer />}
-                {screen === "connections" && <Connections />}
-                {screen === "account" && <Account />}
-              </div>
-
-              {/* Preview panel (explorer only) */}
-              {screen === "explorer" && previewFile && <PreviewPanel />}
+    <DirectionProvider dir={dir}>
+      <TooltipProvider delayDuration={400}>
+        <ErrorBoundary onReset={closeEverything}>
+          {onboarded ? (
+            <div className="flex h-full">
+              <Sidebar />
+              <main className="flex min-w-0 flex-1 flex-col bg-background">
+                <ErrorBoundary key={screen}>
+                  {screen === "explorer" && <FileExplorer />}
+                  {screen === "connections" && <ConnectionsScreen />}
+                  {screen === "settings" && <SettingsScreen />}
+                </ErrorBoundary>
+                <StatusBar />
+              </main>
+              <Tour />
             </div>
-
-            {/* Status bar */}
-            <StatusBar />
-          </div>
-        </div>
-      )}
-
-      {/* Modals */}
-      {showUpload && <UploadModal onClose={() => setShowUpload(false)} />}
-      {showAddConnection && <AddConnectionModal onClose={() => setShowAddConnection(false)} />}
-      {showCreateBucket && <CreateBucketModal onClose={() => setShowCreateBucket(false)} />}
-      {showNewFolder && <NewFolderModal onClose={() => setShowNewFolder(false)} />}
-      {showCommandPalette && <CommandPalette />}
-      {showShortcuts && <ShortcutsOverlay />}
-      {showTweaks && <TweaksPanel />}
-
-      {/* Tour */}
-      <TourOverlay />
-
-      {/* Toasts */}
-      <ToastContainer />
-    </div>
+          ) : (
+            <Onboarding />
+          )}
+          <Dialogs />
+        </ErrorBoundary>
+        <Toaster position="bottom-right" closeButton />
+      </TooltipProvider>
+    </DirectionProvider>
   );
+}
+
+/** On start: check every connection, and reopen the bucket that was open last. */
+function useRestoreSession(onboarded: boolean) {
+  useEffect(() => {
+    if (!onboarded) return;
+    const s = useStore.getState();
+    for (const c of s.connections) void s.loadBuckets(c.id);
+    if (s.selectedConnectionId && s.selectedBucket && s.connections.some((c) => c.id === s.selectedConnectionId)) {
+      s.openBucket(s.selectedConnectionId, s.selectedBucket);
+    }
+    // Run once per start (and after onboarding finishes).
+  }, [onboarded]);
 }

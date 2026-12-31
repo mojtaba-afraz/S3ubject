@@ -118,6 +118,18 @@ export const s3 = {
   createFolder: (conn: Connection, bucket: string, key: string) =>
     call<void>("create_folder", { connection: toRef(conn), bucket, key }),
 
+  /** The start of an object as text, for the details panel. */
+  previewText: (conn: Connection, bucket: string, key: string, maxBytes: number) =>
+    call<{ text: string; truncated: boolean }>("preview_object_text", {
+      connection: toRef(conn),
+      bucket,
+      key,
+      maxBytes,
+    }),
+
+  /** Sizes of local files picked for upload (null when unreadable). */
+  fileSizes: (paths: string[]) => invoke<(number | null)[]>("file_sizes", { paths }),
+
   getPresignedUrl: (
     conn: Connection,
     bucket: string,

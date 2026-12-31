@@ -18,16 +18,22 @@
         "height": 800,
         "minWidth": 900,
         "minHeight": 600,
-        "decorations": false,
+        "decorations": true,
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "transparent": true,
         "windowEffects": {
-          "effects": ["underWindowBackground"],
+          "effects": [
+            "sidebar"
+          ],
           "state": "followsWindowActiveState"
         },
         "center": true,
-        "resizable": true
+        "resizable": true,
+        "trafficLightPosition": {
+          "x": 16,
+          "y": 20
+        }
       }
     ],
     "macOSPrivateApi": true

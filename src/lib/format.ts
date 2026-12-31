@@ -1,22 +1,57 @@
-export function formatBytes(bytes: number): string {
-  if (bytes === 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(1024));
-  const value = bytes / Math.pow(1024, i);
-  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[i]}`;
+import i18n from "@/i18n";
+
+const UNITS = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte", "petabyte"] as const;
+
+/**
+ * Wraps a value in Unicode isolates (FSI…PDI) so "700 MB" stays in its own
+ * reading order inside a right-to-left sentence, and the other way round.
+ */
+export const isolate = (s: string) => `\u2068${s}\u2069`;
+
+/** "1.2 MB" in the active language, using binary (1024) steps. */
+export function formatBytes(bytes: number | null | undefined): string {
+  if (bytes == null) return "—";
+  return isolate(rawBytes(bytes));
 }
 
-export function formatDate(isoString: string | undefined | null): string {
-  if (!isoString) return "—";
-  try {
-    const date = new Date(isoString);
-    if (isNaN(date.getTime())) return isoString;
-    return date.toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  } catch {
-    return isoString;
-  }
+function rawBytes(bytes: number): string {
+  const i = bytes <= 0 ? 0 : Math.min(UNITS.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+  if (i === 0) return `${formatNumber(Math.max(0, bytes))} B`;
+  const value = bytes / 1024 ** i;
+  return new Intl.NumberFormat(i18n.language, {
+    style: "unit",
+    unit: UNITS[i],
+    unitDisplay: "short",
+    maximumFractionDigits: i === 0 || value >= 10 ? 0 : 1,
+  }).format(value);
+}
+
+/** A plain count with the active language's digits and separators. */
+export function formatNumber(n: number): string {
+  return new Intl.NumberFormat(i18n.language).format(n);
+}
+
+/** "Mar 4, 2026" (or "Mar 4, 14:05" for today) in the active language. */
+export function formatDate(ms: number | null | undefined): string {
+  if (ms == null || Number.isNaN(ms)) return "—";
+  const date = new Date(ms);
+  const today = new Date();
+  const sameDay = date.toDateString() === today.toDateString();
+  return new Intl.DateTimeFormat(
+    i18n.language,
+    sameDay ? { hour: "2-digit", minute: "2-digit" } : { year: "numeric", month: "short", day: "numeric" }
+  ).format(date);
+}
+
+/** Full date and time, for tooltips and the details panel. */
+export function formatDateTime(ms: number | null | undefined): string {
+  if (ms == null || Number.isNaN(ms)) return "—";
+  return new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(ms));
+}
+
+/** Parses the timestamps the Rust side sends (RFC 3339 / AWS DateTime). */
+export function parseTime(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const ms = Date.parse(value);
+  return Number.isNaN(ms) ? null : ms;
 }

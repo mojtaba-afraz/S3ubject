@@ -1,490 +1,378 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type {
-  Connection,
-  ConnectionStatus,
-  Bucket,
-  Screen,
-  ViewMode,
-  SortField,
-  SortDir,
-  Toast,
-  FileItem,
   AccentColor,
-  User,
+  Bucket,
+  Connection,
+  ConnectionState,
+  FileItem,
+  Language,
+  Screen,
+  SortDir,
+  SortField,
+  ThemeMode,
+  ViewMode,
 } from "@/types";
-import { DEFAULT_USER } from "@/lib/constants";
-import { s3, credentials, holdS3CallsUntil } from "@/lib/s3";
-import { formatBytes, formatDate } from "@/lib/format";
+import { s3, credentials, holdS3CallsUntil, type ListObjectsResult } from "@/lib/s3";
+import { parseTime } from "@/lib/format";
+import { friendlyError } from "@/lib/errors";
+import { notify } from "@/lib/notify";
+import i18n from "@/i18n";
 
 /** Keys that versions before S3UB-4 kept in localStorage, per connection id. */
 type LegacySecrets = Record<string, { accessKey: string; secretKey: string }>;
 
+export type ConnectionDialog = { mode: "add" } | { mode: "edit"; connectionId: string } | null;
+
+interface Listing {
+  items: FileItem[];
+  /** Set when the server has more items than were loaded. */
+  nextToken: string | null;
+  loading: boolean;
+  loadingMore: boolean;
+  error: string | null;
+}
+
+const EMPTY_LISTING: Listing = { items: [], nextToken: null, loading: false, loadingMore: false, error: null };
+
 interface AppState {
-  // Onboarding
+  // ── Persisted ────────────────────────────────────────────────
   onboarded: boolean;
-  setOnboarded: (v: boolean) => void;
-
-  // Nav
-  screen: Screen;
-  setScreen: (s: Screen) => void;
-
-  // Connections (persisted)
   connections: Connection[];
-  addConnection: (c: Connection) => void;
-  removeConnection: (id: string) => void;
-  updateConnectionStatus: (id: string, status: ConnectionStatus) => void;
-
-  // Old keys not yet moved to the keychain (persisted only until they are)
   legacySecrets: LegacySecrets;
-
-  // Buckets — keyed by connectionId, loaded on demand
-  buckets: Record<string, Bucket[]>;
-  bucketsLoading: Record<string, boolean>;
-  setBuckets: (connId: string, buckets: Bucket[]) => void;
-  loadBuckets: (connId: string) => Promise<void>;
-
-  // Bucket / connection selection
-  expandedConnections: Set<string>;
-  toggleConnectionExpanded: (id: string) => void;
-  selectedConnectionId: string | null;
-  selectedBucketId: string | null;
-  selectBucket: (connId: string, bucketId: string) => void;
-
-  // File navigation
-  path: string[];
-  setPath: (p: string[]) => void;
-  pushPath: (segment: string) => void;
-  popPath: () => void;
-
-  // Files — loaded from S3 when bucket/path changes
-  files: FileItem[];
-  filesLoading: boolean;
-  filesError: string | null;
-  loadFiles: () => Promise<void>;
-  deleteFile: (s3Key: string) => Promise<void>;
-  refreshFiles: () => Promise<void>;
-
-  // File selection
-  selectedFiles: Set<string>;
-  setSelectedFiles: (ids: Set<string>) => void;
-  toggleFileSelected: (id: string, multi: boolean) => void;
-
-  // View (persisted)
+  theme: ThemeMode;
+  accent: AccentColor;
+  language: Language;
   viewMode: ViewMode;
-  setViewMode: (m: ViewMode) => void;
+  selectedConnectionId: string | null;
+  selectedBucket: string | null;
+
+  // ── Session ──────────────────────────────────────────────────
+  screen: Screen;
+  connectionState: Record<string, ConnectionState>;
+  buckets: Record<string, Bucket[]>;
+  expanded: Record<string, boolean>;
+  path: string[];
+  listing: Listing;
   sortField: SortField;
   sortDir: SortDir;
-  setSort: (field: SortField) => void;
+  search: string;
+  selected: string[];
+  /** The details panel is shown (it describes the selected item). */
+  detailsOpen: boolean;
 
-  // Search
-  searchQuery: string;
-  setSearchQuery: (q: string) => void;
-
-  // Preview panel
-  previewFile: FileItem | null;
-  setPreviewFile: (f: FileItem | null) => void;
-
-  // Modals
-  showUpload: boolean;
-  setShowUpload: (v: boolean) => void;
-  showAddConnection: boolean;
-  setShowAddConnection: (v: boolean) => void;
-  showCommandPalette: boolean;
-  setShowCommandPalette: (v: boolean) => void;
-  showShortcuts: boolean;
-  setShowShortcuts: (v: boolean) => void;
-  showTweaks: boolean;
-  setShowTweaks: (v: boolean) => void;
-  showCreateBucket: boolean;
-  setShowCreateBucket: (v: boolean) => void;
+  // Dialogs
+  connectionDialog: ConnectionDialog;
+  createBucketFor: string | null;
   showNewFolder: boolean;
-  setShowNewFolder: (v: boolean) => void;
-
-  // Drag-drop file paths staged before the upload modal mounts
+  showUpload: boolean;
+  showPalette: boolean;
+  showShortcuts: boolean;
+  deleteTarget: FileItem | null;
+  removeConnectionTarget: string | null;
   pendingDropPaths: string[];
-  setPendingDropPaths: (paths: string[]) => void;
-
-  // S3 write actions
-  createBucket: (name: string) => Promise<void>;
-  createFolder: (name: string) => Promise<void>;
-
-  // Tour
-  tourActive: boolean;
-  tourStep: number;
-  startTour: () => void;
-  nextTourStep: () => void;
-  endTour: () => void;
-
-  // Toasts
-  toasts: Toast[];
-  addToast: (message: string, type?: Toast["type"]) => void;
-  removeToast: (id: string) => void;
-
-  // Accent (persisted)
-  accentColor: AccentColor;
-  setAccentColor: (c: AccentColor) => void;
-
-  // User (persisted)
-  user: User;
-  updateUser: (patch: Partial<User>) => void;
-
-  // Drag over
   dragOver: boolean;
-  setDragOver: (v: boolean) => void;
+  tourStep: number | null;
 
-  // Computed helpers
-  currentFiles: () => FileItem[];
-  currentBuckets: () => Bucket[];
+  // ── Actions ──────────────────────────────────────────────────
+  set: (patch: Partial<AppState>) => void;
+  setScreen: (screen: Screen) => void;
+  setOnboarded: (v: boolean) => void;
+
+  saveConnection: (conn: Connection) => void;
+  removeConnection: (id: string) => Promise<void>;
+  loadBuckets: (connId: string) => Promise<boolean>;
+  toggleExpanded: (connId: string) => void;
+  createBucket: (connId: string, name: string) => Promise<void>;
+
+  openBucket: (connId: string, bucket: string) => void;
+  /** Back to the connection's bucket list. */
+  closeBucket: () => void;
+  goToPath: (path: string[]) => void;
+  openFolder: (item: FileItem) => void;
+  goUp: () => void;
+  loadFiles: () => Promise<void>;
+  loadMore: () => Promise<void>;
+  createFolder: (name: string) => Promise<void>;
+  deleteFile: (item: FileItem) => Promise<void>;
+
+  setSort: (field: SortField) => void;
+  select: (keys: string[]) => void;
+  toggleSelected: (key: string) => void;
 }
+
+function toItems(result: ListObjectsResult, prefix: string): FileItem[] {
+  const folders: FileItem[] = result.prefixes.map((p) => ({
+    key: p,
+    name: p.slice(prefix.length).replace(/\/$/, ""),
+    kind: "folder",
+    size: null,
+    modified: null,
+    ext: "",
+  }));
+  const files: FileItem[] = result.objects
+    // Folder placeholder objects (the prefix itself, or a "x/" key) are not files.
+    .filter((o) => o.key !== prefix && !o.key.endsWith("/"))
+    .map((o) => {
+      const name = o.key.slice(prefix.length);
+      const dot = name.lastIndexOf(".");
+      return {
+        key: o.key,
+        name,
+        kind: "file",
+        size: o.size,
+        modified: parseTime(o.last_modified),
+        ext: dot > 0 ? name.slice(dot + 1).toLowerCase() : "",
+        etag: o.e_tag?.replace(/"/g, ""),
+        storageClass: o.storage_class,
+      };
+    });
+  return [...folders, ...files];
+}
+
+export function prefixOf(path: string[]): string {
+  return path.length ? path.join("/") + "/" : "";
+}
+
+/** Each listing request gets a number; late answers for an old folder are dropped. */
+let listingRequest = 0;
 
 export const useStore = create<AppState>()(
   persist(
-    (set, get) => ({
-      // Onboarding
-      onboarded: false,
-      setOnboarded: (v) => set({ onboarded: v }),
+    (set, get) => {
+      const conn = (id: string | null) => get().connections.find((c) => c.id === id);
 
-      // Nav
-      screen: "connections",
-      setScreen: (screen) => set({ screen }),
+      /** Clears everything that belongs to the folder being left. */
+      const leaveFolder = (patch: Partial<AppState>) =>
+        set({ ...patch, listing: EMPTY_LISTING, selected: [], search: "" });
 
-      // Connections
-      connections: [],
-      addConnection: (c) =>
-        set((s) => ({ connections: [...s.connections, c] })),
-      removeConnection: (id) => {
-        credentials.remove(id).catch((err) => {
-          get().addToast(
-            `Connection removed, but its keys could not be deleted from the keychain: ${String(err)}`,
-            "error"
-          );
-        });
-        set((s) => {
-          const { [id]: _b, ...restBuckets } = s.buckets;
-          const { [id]: _bl, ...restLoading } = s.bucketsLoading;
-          const { [id]: _ls, ...restLegacy } = s.legacySecrets;
-          const wasSelected = s.selectedConnectionId === id;
-          return {
-            connections: s.connections.filter((c) => c.id !== id),
-            legacySecrets: restLegacy,
-            buckets: restBuckets,
-            bucketsLoading: restLoading,
-            selectedConnectionId: wasSelected ? null : s.selectedConnectionId,
-            selectedBucketId: wasSelected ? null : s.selectedBucketId,
-            files: wasSelected ? [] : s.files,
-          };
-        });
-      },
-      updateConnectionStatus: (id, status) =>
-        set((s) => ({
-          connections: s.connections.map((c) =>
-            c.id === id ? { ...c, status } : c
-          ),
-        })),
+      return {
+        onboarded: false,
+        connections: [],
+        legacySecrets: {},
+        theme: "system",
+        accent: "cobalt",
+        language: "en",
+        viewMode: "list",
+        selectedConnectionId: null,
+        selectedBucket: null,
 
-      legacySecrets: {},
+        screen: "explorer",
+        connectionState: {},
+        buckets: {},
+        expanded: {},
+        path: [],
+        listing: EMPTY_LISTING,
+        sortField: "name",
+        sortDir: "asc",
+        search: "",
+        selected: [],
+        detailsOpen: false,
 
-      // Buckets
-      buckets: {},
-      bucketsLoading: {},
-      setBuckets: (connId, buckets) =>
-        set((s) => ({ buckets: { ...s.buckets, [connId]: buckets } })),
+        connectionDialog: null,
+        createBucketFor: null,
+        showNewFolder: false,
+        showUpload: false,
+        showPalette: false,
+        showShortcuts: false,
+        deleteTarget: null,
+        removeConnectionTarget: null,
+        pendingDropPaths: [],
+        dragOver: false,
+        tourStep: null,
 
-      loadBuckets: async (connId) => {
-        const conn = get().connections.find((c) => c.id === connId);
-        if (!conn) return;
+        set: (patch) => set(patch),
+        setScreen: (screen) => set({ screen }),
+        setOnboarded: (onboarded) => set({ onboarded }),
 
-        set((s) => ({
-          bucketsLoading: { ...s.bucketsLoading, [connId]: true },
-        }));
-
-        try {
-          const result = await s3.listBuckets(conn);
-          const buckets: Bucket[] = result.map((b) => ({
-            id: b.name,
-            name: b.name,
-            region: conn.region,
-            size: "—",
-            objects: 0,
-            created: formatDate(b.creation_date),
-            connectionId: connId,
-          }));
-          set((s) => ({
-            buckets: { ...s.buckets, [connId]: buckets },
-            bucketsLoading: { ...s.bucketsLoading, [connId]: false },
-          }));
-          get().updateConnectionStatus(connId, "connected");
-        } catch {
-          set((s) => ({
-            bucketsLoading: { ...s.bucketsLoading, [connId]: false },
-          }));
-          get().updateConnectionStatus(connId, "error");
-        }
-      },
-
-      // Bucket selection
-      expandedConnections: new Set(),
-      toggleConnectionExpanded: (id) => {
-        set((s) => {
-          const next = new Set(s.expandedConnections);
-          next.has(id) ? next.delete(id) : next.add(id);
-          return { expandedConnections: next };
-        });
-        // Lazy-load buckets when first expanding
-        const { buckets, bucketsLoading } = get();
-        if (!buckets[id] && !bucketsLoading[id]) {
-          get().loadBuckets(id);
-        }
-      },
-      selectedConnectionId: null,
-      selectedBucketId: null,
-      selectBucket: (connId, bucketId) => {
-        set({
-          selectedConnectionId: connId,
-          selectedBucketId: bucketId,
-          path: [],
-          selectedFiles: new Set(),
-          files: [],
-          filesError: null,
-        });
-        get().loadFiles();
-      },
-
-      // File navigation
-      path: [],
-      setPath: (path) => {
-        set({ path, selectedFiles: new Set() });
-        get().loadFiles();
-      },
-      pushPath: (segment) => {
-        set((s) => ({ path: [...s.path, segment], selectedFiles: new Set() }));
-        get().loadFiles();
-      },
-      popPath: () => {
-        set((s) => ({ path: s.path.slice(0, -1), selectedFiles: new Set() }));
-        get().loadFiles();
-      },
-
-      // Files
-      files: [],
-      filesLoading: false,
-      filesError: null,
-
-      loadFiles: async () => {
-        const s = get();
-        const { selectedConnectionId, selectedBucketId, path } = s;
-        if (!selectedConnectionId || !selectedBucketId) return;
-
-        const conn = s.connections.find((c) => c.id === selectedConnectionId);
-        if (!conn) return;
-
-        const prefix = path.length > 0 ? path.join("/") + "/" : "";
-
-        set({ filesLoading: true, filesError: null });
-
-        try {
-          const result = await s3.listObjects(
-            conn,
-            selectedBucketId,
-            prefix || undefined
-          );
-
-          const folders: FileItem[] = result.prefixes.map((p) => {
-            const folderName = p.slice(prefix.length).replace(/\/$/, "");
+        saveConnection: (c) =>
+          set((s) => {
+            const exists = s.connections.some((x) => x.id === c.id);
             return {
-              id: p,
-              name: folderName,
-              type: "folder",
-              size: "—",
-              modified: "",
-              count: 0,
-              ext: "",
-              s3Key: p,
+              connections: exists ? s.connections.map((x) => (x.id === c.id ? c : x)) : [...s.connections, c],
+              expanded: { ...s.expanded, [c.id]: true },
+            };
+          }),
+
+        removeConnection: async (id) => {
+          try {
+            await credentials.remove(id);
+          } catch (err) {
+            notify.error(i18n.t("connections.removeKeysFailed"), friendlyError(err).details);
+          }
+          set((s) => {
+            const { [id]: _b, ...buckets } = s.buckets;
+            const { [id]: _c, ...connectionState } = s.connectionState;
+            const { [id]: _l, ...legacySecrets } = s.legacySecrets;
+            const wasOpen = s.selectedConnectionId === id;
+            return {
+              connections: s.connections.filter((c) => c.id !== id),
+              buckets,
+              connectionState,
+              legacySecrets,
+              ...(wasOpen
+                ? { selectedConnectionId: null, selectedBucket: null, path: [], listing: EMPTY_LISTING, selected: [] }
+                : {}),
             };
           });
+        },
 
-          const files: FileItem[] = result.objects
-            // skip directory placeholder objects (key === prefix, size 0)
-            .filter((o) => o.key !== prefix && !o.key.endsWith("/"))
-            .map((o) => {
-              const name = o.key.slice(prefix.length);
-              const parts = name.split(".");
-              const ext = parts.length > 1 ? parts.pop()!.toLowerCase() : "";
-              return {
-                id: o.key,
-                name,
-                type: "file",
-                size: formatBytes(o.size),
-                modified: formatDate(o.last_modified),
-                count: 0,
-                ext,
-                etag: o.e_tag?.replace(/"/g, ""),
-                s3Key: o.key,
-              };
-            });
-
-          set({ files: [...folders, ...files], filesLoading: false });
-        } catch (error) {
-          set({
-            files: [],
-            filesLoading: false,
-            filesError: String(error),
-          });
-        }
-      },
-
-      deleteFile: async (s3Key) => {
-        const s = get();
-        const { selectedConnectionId, selectedBucketId } = s;
-        if (!selectedConnectionId || !selectedBucketId) return;
-
-        const conn = s.connections.find((c) => c.id === selectedConnectionId);
-        if (!conn) return;
-
-        await s3.deleteObject(conn, selectedBucketId, s3Key);
-
-        set((state) => ({
-          files: state.files.filter((f) => f.s3Key !== s3Key),
-          selectedFiles: (() => {
-            const next = new Set(state.selectedFiles);
-            // Remove by id which equals s3Key
-            next.delete(s3Key);
-            return next;
-          })(),
-          previewFile:
-            state.previewFile?.s3Key === s3Key ? null : state.previewFile,
-        }));
-      },
-
-      refreshFiles: () => get().loadFiles(),
-
-      // File selection
-      selectedFiles: new Set(),
-      setSelectedFiles: (selectedFiles) => set({ selectedFiles }),
-      toggleFileSelected: (id, multi) =>
-        set((s) => {
-          if (multi) {
-            const next = new Set(s.selectedFiles);
-            next.has(id) ? next.delete(id) : next.add(id);
-            return { selectedFiles: next };
+        loadBuckets: async (connId) => {
+          const c = conn(connId);
+          if (!c) return false;
+          set((s) => ({ connectionState: { ...s.connectionState, [connId]: { status: "loading" } } }));
+          try {
+            const result = await s3.listBuckets(c);
+            const buckets = result
+              .map((b) => ({ name: b.name, created: parseTime(b.creation_date), connectionId: connId }))
+              .sort((a, b) => a.name.localeCompare(b.name));
+            set((s) => ({
+              buckets: { ...s.buckets, [connId]: buckets },
+              connectionState: { ...s.connectionState, [connId]: { status: "connected" } },
+            }));
+            return true;
+          } catch (err) {
+            set((s) => ({
+              connectionState: { ...s.connectionState, [connId]: { status: "error", error: String(err) } },
+            }));
+            return false;
           }
-          return { selectedFiles: new Set([id]) };
-        }),
+        },
 
-      // View
-      viewMode: "list",
-      setViewMode: (viewMode) => set({ viewMode }),
-      sortField: "name",
-      sortDir: "asc",
-      setSort: (field) =>
-        set((s) => ({
-          sortField: field,
-          sortDir:
-            s.sortField === field && s.sortDir === "asc" ? "desc" : "asc",
-        })),
+        toggleExpanded: (connId) => {
+          const open = !get().expanded[connId];
+          set((s) => ({ expanded: { ...s.expanded, [connId]: open } }));
+          if (open && !get().buckets[connId] && get().connectionState[connId]?.status !== "loading") {
+            void get().loadBuckets(connId);
+          }
+        },
 
-      // Search
-      searchQuery: "",
-      setSearchQuery: (searchQuery) => set({ searchQuery }),
+        createBucket: async (connId, name) => {
+          const c = conn(connId);
+          if (!c) return;
+          await s3.createBucket(c, name);
+          await get().loadBuckets(connId);
+          notify.success(i18n.t("dialogs.createBucket.done", { name }));
+        },
 
-      // Preview
-      previewFile: null,
-      setPreviewFile: (previewFile) => set({ previewFile }),
+        openBucket: (connId, bucket) => {
+          leaveFolder({
+            selectedConnectionId: connId,
+            selectedBucket: bucket,
+            path: [],
+            screen: "explorer",
+            expanded: { ...get().expanded, [connId]: true },
+          });
+          void get().loadFiles();
+        },
 
-      // Modals
-      showUpload: false,
-      setShowUpload: (showUpload) => set({ showUpload }),
-      showAddConnection: false,
-      setShowAddConnection: (showAddConnection) => set({ showAddConnection }),
-      showCommandPalette: false,
-      setShowCommandPalette: (showCommandPalette) => set({ showCommandPalette }),
-      showShortcuts: false,
-      setShowShortcuts: (showShortcuts) => set({ showShortcuts }),
-      showTweaks: false,
-      setShowTweaks: (showTweaks) => set({ showTweaks }),
-      showCreateBucket: false,
-      setShowCreateBucket: (showCreateBucket) => set({ showCreateBucket }),
-      showNewFolder: false,
-      setShowNewFolder: (showNewFolder) => set({ showNewFolder }),
+        closeBucket: () => {
+          listingRequest++;
+          leaveFolder({ selectedBucket: null, path: [] });
+        },
 
-      pendingDropPaths: [],
-      setPendingDropPaths: (pendingDropPaths) => set({ pendingDropPaths }),
+        goToPath: (path) => {
+          leaveFolder({ path });
+          void get().loadFiles();
+        },
 
-      createBucket: async (name) => {
-        const s = get();
-        const conn = s.connections.find((c) => c.id === s.selectedConnectionId);
-        if (!conn || !s.selectedConnectionId) return;
-        await s3.createBucket(conn, name);
-        await get().loadBuckets(s.selectedConnectionId);
-        get().addToast(`Bucket "${name}" created`);
-      },
+        openFolder: (item) => {
+          if (item.kind !== "folder") return;
+          get().goToPath([...get().path, item.name]);
+        },
 
-      createFolder: async (name) => {
-        const s = get();
-        const { selectedConnectionId, selectedBucketId, path } = s;
-        if (!selectedConnectionId || !selectedBucketId) return;
-        const conn = s.connections.find((c) => c.id === selectedConnectionId);
-        if (!conn) return;
-        const key = path.length > 0 ? `${path.join("/")}/${name}` : name;
-        await s3.createFolder(conn, selectedBucketId, key);
-        await get().refreshFiles();
-        get().addToast(`Folder "${name}" created`);
-      },
+        goUp: () => {
+          const { path } = get();
+          if (path.length) get().goToPath(path.slice(0, -1));
+        },
 
-      // Tour
-      tourActive: false,
-      tourStep: 0,
-      startTour: () => set({ tourActive: true, tourStep: 0 }),
-      nextTourStep: () =>
-        set((s) => {
-          if (s.tourStep >= 4) return { tourActive: false, tourStep: 0 };
-          return { tourStep: s.tourStep + 1 };
-        }),
-      endTour: () => set({ tourActive: false, tourStep: 0 }),
+        loadFiles: async () => {
+          const { selectedConnectionId, selectedBucket, path } = get();
+          const c = conn(selectedConnectionId);
+          if (!c || !selectedBucket) return;
+          const request = ++listingRequest;
+          const prefix = prefixOf(path);
+          set({ listing: { ...EMPTY_LISTING, items: get().listing.items, loading: true } });
+          try {
+            const result = await s3.listObjects(c, selectedBucket, prefix || undefined);
+            if (request !== listingRequest) return;
+            set({
+              listing: { ...EMPTY_LISTING, items: toItems(result, prefix), nextToken: result.continuation_token ?? null },
+            });
+          } catch (err) {
+            if (request !== listingRequest) return;
+            set({ listing: { ...EMPTY_LISTING, error: String(err) } });
+          }
+        },
 
-      // Toasts
-      toasts: [],
-      addToast: (message, type = "success") =>
-        set((s) => ({
-          toasts: [
-            ...s.toasts,
-            { id: Date.now().toString(), message, type },
-          ],
-        })),
-      removeToast: (id) =>
-        set((s) => ({
-          toasts: s.toasts.filter((t) => t.id !== id),
-        })),
+        loadMore: async () => {
+          const { selectedConnectionId, selectedBucket, path, listing } = get();
+          const c = conn(selectedConnectionId);
+          if (!c || !selectedBucket || !listing.nextToken || listing.loadingMore) return;
+          const request = listingRequest;
+          const prefix = prefixOf(path);
+          set({ listing: { ...listing, loadingMore: true } });
+          try {
+            const result = await s3.listObjects(c, selectedBucket, prefix || undefined, listing.nextToken);
+            if (request !== listingRequest) return;
+            const seen = new Set(get().listing.items.map((i) => i.key));
+            const more = toItems(result, prefix).filter((i) => !seen.has(i.key));
+            set((s) => ({
+              listing: { ...s.listing, items: [...s.listing.items, ...more], nextToken: result.continuation_token ?? null, loadingMore: false },
+            }));
+          } catch (err) {
+            if (request !== listingRequest) return;
+            set((s) => ({ listing: { ...s.listing, loadingMore: false } }));
+            notify.error(i18n.t("explorer.loadMoreFailed"), friendlyError(err).details);
+          }
+        },
 
-      // Accent
-      accentColor: "cobalt",
-      setAccentColor: (accentColor) => set({ accentColor }),
+        createFolder: async (name) => {
+          const { selectedConnectionId, selectedBucket, path } = get();
+          const c = conn(selectedConnectionId);
+          if (!c || !selectedBucket) return;
+          await s3.createFolder(c, selectedBucket, prefixOf(path) + name);
+          await get().loadFiles();
+          notify.success(i18n.t("dialogs.newFolder.done", { name }));
+        },
 
-      // User
-      user: DEFAULT_USER,
-      updateUser: (patch) =>
-        set((s) => ({ user: { ...s.user, ...patch } })),
+        /** Files only: deleting a folder needs a recursive delete (S3UB-15). */
+        deleteFile: async (item) => {
+          const { selectedConnectionId, selectedBucket } = get();
+          const c = conn(selectedConnectionId);
+          if (!c || !selectedBucket || item.kind !== "file") return;
+          await s3.deleteObject(c, selectedBucket, item.key);
+          set((s) => ({
+            listing: { ...s.listing, items: s.listing.items.filter((f) => f.key !== item.key) },
+            selected: s.selected.filter((k) => k !== item.key),
+          }));
+        },
 
-      // Drag over
-      dragOver: false,
-      setDragOver: (dragOver) => set({ dragOver }),
-
-      // Computed
-      currentFiles: () => get().files,
-      currentBuckets: () => {
-        const s = get();
-        return s.buckets[s.selectedConnectionId ?? ""] ?? [];
-      },
-    }),
+        setSort: (field) =>
+          set((s) => ({ sortField: field, sortDir: s.sortField === field && s.sortDir === "asc" ? "desc" : "asc" })),
+        select: (selected) => set({ selected }),
+        toggleSelected: (key) =>
+          set((s) => ({ selected: s.selected.includes(key) ? s.selected.filter((k) => k !== key) : [...s.selected, key] })),
+      };
+    },
     {
       name: "s3ubject-storage",
       // 1: keys moved out of localStorage into the system keychain (S3UB-4).
+      // 2: redesign (S3UB-34..41): accentColor → accent, theme added, Account removed.
       // The keys are pulled out of stored connections in `merge`, which runs
-      // on every load whatever the stored version; `migrate` only has to
-      // exist so that version-0 state is kept rather than dropped.
-      version: 1,
-      migrate: (persisted) => persisted as AppState,
+      // on every load whatever the stored version.
+      version: 2,
+      migrate: (persisted, version) => {
+        const state = (persisted ?? {}) as Record<string, unknown>;
+        if (version < 2) {
+          state.accent = state.accentColor ?? "cobalt";
+          state.selectedBucket = state.selectedBucketId ?? null;
+          delete state.accentColor;
+          delete state.selectedBucketId;
+          delete state.user;
+        }
+        return state as unknown as AppState;
+      },
       merge: (persisted, current) => {
         const state = (persisted ?? {}) as Partial<AppState> & { connections?: unknown };
         const { connections, secrets } = splitSecrets(state.connections ?? current.connections);
@@ -495,16 +383,16 @@ export const useStore = create<AppState>()(
           legacySecrets: { ...(state.legacySecrets ?? {}), ...secrets },
         };
       },
-      partialize: (state) => ({
-        onboarded: state.onboarded,
-        accentColor: state.accentColor,
-        viewMode: state.viewMode,
-        // Strip keys even if one slipped into a connection object.
-        connections: splitSecrets(state.connections).connections,
-        legacySecrets: state.legacySecrets,
-        user: state.user,
-        selectedConnectionId: state.selectedConnectionId,
-        selectedBucketId: state.selectedBucketId,
+      partialize: (s) => ({
+        onboarded: s.onboarded,
+        connections: s.connections.map(({ id, name, provider, region, endpoint }) => ({ id, name, provider, region, endpoint })),
+        legacySecrets: s.legacySecrets,
+        theme: s.theme,
+        accent: s.accent,
+        language: s.language,
+        viewMode: s.viewMode,
+        selectedConnectionId: s.selectedConnectionId,
+        selectedBucket: s.selectedBucket,
       }),
       // Hydration from localStorage runs while `create` is still running, so
       // `useStore` is not assigned yet: start the move on the next microtask,
@@ -521,10 +409,7 @@ function splitSecrets(stored: unknown): { connections: Connection[]; secrets: Le
   const secrets: LegacySecrets = {};
   if (!Array.isArray(stored)) return { connections: [], secrets };
   const connections = stored.map((raw) => {
-    const { accessKey, secretKey, ...conn } = raw as Connection & {
-      accessKey?: unknown;
-      secretKey?: unknown;
-    };
+    const { accessKey, secretKey, ...conn } = raw as Connection & { accessKey?: unknown; secretKey?: unknown };
     if (typeof accessKey === "string" && typeof secretKey === "string" && accessKey && secretKey) {
       secrets[conn.id] = { accessKey, secretKey };
     }
@@ -566,10 +451,22 @@ async function moveLegacySecretsToKeychain(): Promise<void> {
   });
 
   if (firstError !== null) {
-    useStore.getState().addToast(
-      `Could not move saved keys to the system keychain: ${String(firstError)}. ` +
-        "They stay where they were and the move is tried again at the next start.",
-      "error"
-    );
+    notify.error(i18n.t("errors.migrateKeys"), friendlyError(firstError).details, { persistent: true });
   }
+}
+
+/** Items of the current folder after search and sort (folders first). */
+export function visibleItems(s: Pick<AppState, "listing" | "search" | "sortField" | "sortDir">): FileItem[] {
+  const q = s.search.trim().toLocaleLowerCase();
+  const items = q ? s.listing.items.filter((i) => i.name.toLocaleLowerCase().includes(q)) : s.listing.items.slice();
+  const dir = s.sortDir === "asc" ? 1 : -1;
+  const collator = new Intl.Collator(i18n.language, { numeric: true, sensitivity: "base" });
+  return items.sort((a, b) => {
+    if (a.kind !== b.kind) return a.kind === "folder" ? -1 : 1;
+    let cmp = 0;
+    if (s.sortField === "size") cmp = (a.size ?? -1) - (b.size ?? -1);
+    else if (s.sortField === "modified") cmp = (a.modified ?? 0) - (b.modified ?? 0);
+    if (cmp === 0) cmp = collator.compare(a.name, b.name);
+    return cmp * dir;
+  });
 }

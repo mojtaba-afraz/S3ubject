@@ -1,0 +1,80 @@
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { Copy, ExternalLink, FolderOpen, Info, Link2, Trash2 } from "lucide-react";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
+import {
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import { itemActions } from "./itemActions";
+import type { FileItem } from "@/types";
+
+type Entry = { id: string; icon: ReactNode; label: string; run: () => void; destructive?: boolean; disabled?: boolean } | "sep";
+
+function useEntries(item: FileItem): Entry[] {
+  const { t } = useTranslation();
+  if (item.kind === "folder") {
+    return [
+      { id: "open", icon: <FolderOpen />, label: t("explorer.actions.open"), run: () => itemActions.open(item) },
+      { id: "key", icon: <Copy />, label: t("explorer.actions.copyKey"), run: () => void itemActions.copyKey(item) },
+      "sep",
+      { id: "del", icon: <Trash2 />, label: t("explorer.actions.deleteFolderSoon"), run: () => {}, disabled: true },
+    ];
+  }
+  return [
+    { id: "details", icon: <Info />, label: t("explorer.actions.details"), run: () => itemActions.open(item) },
+    { id: "browser", icon: <ExternalLink />, label: t("explorer.actions.openInBrowser"), run: () => void itemActions.openInBrowser(item) },
+    { id: "link", icon: <Link2 />, label: t("explorer.actions.copyLink"), run: () => void itemActions.copyLink(item) },
+    { id: "key", icon: <Copy />, label: t("explorer.actions.copyKey"), run: () => void itemActions.copyKey(item) },
+    "sep",
+    { id: "del", icon: <Trash2 />, label: `${t("explorer.actions.delete")}…`, run: () => itemActions.askDelete(item), destructive: true },
+  ];
+}
+
+/** Right-click (or the menu key / Shift+F10) on a row or tile. */
+export function ItemContextMenu({ item, children, onOpen }: { item: FileItem; children: ReactNode; onOpen?: () => void }) {
+  const entries = useEntries(item);
+  return (
+    <ContextMenu onOpenChange={(open) => open && onOpen?.()}>
+      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+      <ContextMenuContent className="w-56">
+        {entries.map((e, i) =>
+          e === "sep" ? (
+            <ContextMenuSeparator key={i} />
+          ) : (
+            <ContextMenuItem key={e.id} onSelect={e.run} disabled={e.disabled} variant={e.destructive ? "destructive" : "default"}>
+              {e.icon}
+              {e.label}
+            </ContextMenuItem>
+          )
+        )}
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}
+
+/** The same items in the row's "…" menu (DropdownMenu root is the caller's). */
+export function ItemDropdownContent({ item }: { item: FileItem }) {
+  const entries = useEntries(item);
+  return (
+    <DropdownMenuContent align="end" className="w-56">
+      {entries.map((e, i) =>
+        e === "sep" ? (
+          <DropdownMenuSeparator key={i} />
+        ) : (
+          <DropdownMenuItem key={e.id} onSelect={e.run} disabled={e.disabled} variant={e.destructive ? "destructive" : "default"}>
+            {e.icon}
+            {e.label}
+          </DropdownMenuItem>
+        )
+      )}
+    </DropdownMenuContent>
+  );
+}
