@@ -109,6 +109,8 @@ export function installMockBackend() {
             continuation_token: second || all.length < 2 ? null : "half",
           };
         }
+        case "server_capacity":
+          return { total: 64 * 1024 ** 3, free: 41 * 1024 ** 3 };
         case "objects_exist":
           return (args.keys as unknown as string[]).map((k) => (buckets[args.bucket] ?? []).some((o) => o.key === k));
         case "plugin:app|version":

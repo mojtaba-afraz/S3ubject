@@ -1,3 +1,4 @@
+mod capacity;
 mod commands;
 mod credentials;
 
@@ -21,6 +22,7 @@ pub fn run() {
             commands::objects_exist,
             commands::scan_usage,
             commands::preview_object_text,
+            capacity::server_capacity,
             credentials::save_credentials,
             credentials::delete_credentials,
             credentials::has_credentials,

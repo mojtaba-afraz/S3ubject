@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, FolderOpen, Gauge, Loader2, RefreshCw, Square } from "lucide-react";
+import { AlertTriangle, ChevronDown, FolderOpen, Gauge, HardDrive, Loader2, RefreshCw, Square } from "lucide-react";
 import { useStore } from "@/store";
 import { useUsage, usageKey, type BucketUsage, type ScanProgress } from "@/store/usage";
 import { FILE_TYPES, type FileTypeKey } from "@/lib/constants";
@@ -141,6 +141,11 @@ function ConnectionUsage({ conn }: { conn: Connection }) {
   const max = Math.max(0, ...results.map((u) => u?.bytes ?? 0));
   const known = results.filter(Boolean) as BucketUsage[];
   const sum = known.reduce((n, u) => n + u.bytes, 0);
+  const checkDisk = useUsage((s) => s.checkDisk);
+
+  useEffect(() => {
+    void checkDisk(conn.id);
+  }, [checkDisk, conn.id, conn.endpoint, conn.region, conn.provider]);
 
   return (
     <section aria-labelledby={`usage-${conn.id}`} className="rounded-xl border bg-card">
@@ -156,6 +161,13 @@ function ConnectionUsage({ conn }: { conn: Connection }) {
         </div>
         <span className="text-sm font-medium tabular">{known.length ? formatBytes(sum) : "—"}</span>
       </header>
+
+      <CapacityMeter
+        conn={conn}
+        used={sum}
+        allCounted={list.length > 0 && known.length === list.length}
+        partial={known.some((u) => !u.complete)}
+      />
 
       {denied && (
         <div className="p-4">
@@ -184,6 +196,97 @@ function ConnectionUsage({ conn }: { conn: Connection }) {
         </ul>
       )}
     </section>
+  );
+}
+
+/** Share of the space at which the meter turns amber, then red. */
+const GETTING_FULL = 0.8;
+const ALMOST_FULL = 0.9;
+
+/**
+ * How full the connection is: against the plan size typed into the
+ * connection, or else against the drive space a MinIO server reports.
+ */
+function CapacityMeter({ conn, used, allCounted, partial }: { conn: Connection; used: number; allCounted: boolean; partial: boolean }) {
+  const { t } = useTranslation();
+  const disk = useUsage((s) => s.disk[conn.id]);
+
+  let total: number;
+  let taken: number;
+  let label: string;
+  let source: string;
+  if (conn.capacity) {
+    total = conn.capacity;
+    source = t("usage.capacity.plan", { size: formatBytes(total) });
+    if (!allCounted) {
+      return (
+        <MeterShell icon={<Gauge />} title={source}>
+          <p className="text-xs text-muted-foreground">{t("usage.capacity.countFirst")}</p>
+        </MeterShell>
+      );
+    }
+    taken = used;
+    label = t(partial ? "usage.capacity.usedAtLeast" : "usage.capacity.used", { used: formatBytes(taken), total: formatBytes(total) });
+  } else if (disk) {
+    total = disk.total;
+    taken = disk.total - disk.free;
+    source = t("usage.capacity.disk");
+    label = t("usage.capacity.diskUsed", { used: formatBytes(taken), total: formatBytes(total) });
+  } else {
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2.5 text-xs text-muted-foreground">
+        <span className="min-w-0 flex-1">{t("usage.capacity.unknown")}</span>
+        <Button size="xs" variant="link" className="h-auto p-0" onClick={() => actions.editConnection(conn.id)}>
+          {t("usage.capacity.addPlan")}
+        </Button>
+      </div>
+    );
+  }
+
+  const share = total > 0 ? taken / total : 0;
+  const level = share >= ALMOST_FULL ? "almost" : share >= GETTING_FULL ? "getting" : null;
+  const free = Math.max(0, total - taken);
+  return (
+    <MeterShell icon={conn.capacity ? <Gauge /> : <HardDrive />} title={source} aside={formatShare(taken, total)}>
+      <div
+        role="meter"
+        aria-label={source}
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={Math.min(taken, total)}
+        aria-valuetext={label}
+        className="h-2 overflow-hidden rounded-full bg-muted"
+      >
+        <div
+          className={cn("h-full rounded-full", level === "almost" ? "bg-destructive" : level === "getting" ? "bg-warning" : "bg-primary")}
+          style={{ width: `${Math.min(100, Math.max(taken > 0 ? 1.5 : 0, share * 100))}%` }}
+        />
+      </div>
+      <p className="mt-1.5 flex flex-wrap justify-between gap-x-4 text-xs text-muted-foreground tabular">
+        <span>{label}</span>
+        <span>{t("usage.capacity.free", { size: formatBytes(free) })}</span>
+      </p>
+      {level && (
+        <p className={cn("mt-2 flex items-center gap-1.5 text-xs font-medium", level === "almost" ? "text-destructive" : "text-warning")}>
+          <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
+          {t(level === "almost" ? "usage.capacity.almostFull" : "usage.capacity.gettingFull")}
+        </p>
+      )}
+      {!conn.capacity && <p className="mt-1 text-xs text-muted-foreground">{t("usage.capacity.diskNote")}</p>}
+    </MeterShell>
+  );
+}
+
+function MeterShell({ icon, title, aside, children }: { icon: ReactNode; title: string; aside?: string; children: ReactNode }) {
+  return (
+    <div className="border-b px-4 py-3">
+      <p className="mb-2 flex items-center gap-1.5 text-xs font-medium [&_svg]:size-3.5 [&_svg]:text-muted-foreground">
+        {icon}
+        <span className="flex-1">{title}</span>
+        {aside && <span className="tabular">{aside}</span>}
+      </p>
+      {children}
+    </div>
   );
 }
 

@@ -189,7 +189,12 @@
     "saving": "Saving…",
     "saveAnyway": "Save without listing buckets",
     "saved": "Saved {{name, bidi}}",
-    "testNeedsKeys": "Enter both keys again to test."
+    "testNeedsKeys": "Enter both keys again to test.",
+    "plan": "Plan size",
+    "planUnit": "Unit",
+    "planHint": "S3 doesn't report how big your plan is. Enter it to see how full your storage is.",
+    "planHintMinio": "Leave it empty to use the server's disk size, if the server reports it.",
+    "planInvalid": "Enter a number, like 100."
   },
   "onboarding": {
     "welcomeTitle": "Welcome to <brand/>",
@@ -400,6 +405,20 @@
       "archive": "Archives",
       "pdf": "PDF",
       "other": "Other"
+    },
+    "capacity": {
+      "plan": "Plan: {{size}}",
+      "disk": "Server disk",
+      "used": "{{used}} of {{total}} used",
+      "usedAtLeast": "At least {{used}} of {{total}} used",
+      "diskUsed": "{{used}} of {{total}} full",
+      "free": "{{size}} free",
+      "countFirst": "Count every bucket to see how full the plan is.",
+      "gettingFull": "Over 80% full",
+      "almostFull": "Over 90% full — free up space or move to a bigger plan.",
+      "diskNote": "Read from the server. The disk can also hold files that aren't in S3.",
+      "unknown": "Your provider doesn't say how big your storage is.",
+      "addPlan": "Add plan size"
     }
   }
 }

@@ -408,7 +408,7 @@ export const useStore = create<AppState>()(
         onboarded: s.onboarded,
         welcomeNextStart: !!s.welcomeNextStart,
         manualBuckets: s.manualBuckets,
-        connections: s.connections.map(({ id, name, provider, region, endpoint }) => ({ id, name, provider, region, endpoint })),
+        connections: s.connections.map(({ id, name, provider, region, endpoint, capacity }): Connection => ({ id, name, provider, region, endpoint, ...(capacity ? { capacity } : {}) })),
         legacySecrets: s.legacySecrets,
         theme: s.theme,
         accent: s.accent,

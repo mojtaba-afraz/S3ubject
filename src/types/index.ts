@@ -10,6 +10,11 @@ export interface Connection {
   provider: ProviderId;
   region: string;
   endpoint: string;
+  /**
+   * Plan size in bytes, typed by the user. S3 has no call for it, so this
+   * is the only way to know how full most providers are.
+   */
+  capacity?: number;
 }
 
 /** Live state of a connection (not persisted). */

@@ -46,6 +46,11 @@ export interface UsagePart extends UsageEntry {
   continuation_token: string | null;
 }
 
+export interface ServerCapacity {
+  total: number;
+  free: number;
+}
+
 function toRef(conn: Connection): ConnectionRef {
   return {
     id: conn.id,
@@ -144,6 +149,9 @@ export const s3 = {
   /** Totals for the next stretch of a bucket (up to maxPages × 1000 objects). */
   scanUsage: (conn: Connection, bucket: string, continuationToken: string | null, maxPages = 10) =>
     call<UsagePart>("scan_usage", { connection: toRef(conn), bucket, continuationToken, maxPages }),
+
+  /** A MinIO server's drive space, when its admin API answers; null otherwise. */
+  serverCapacity: (conn: Connection) => call<ServerCapacity | null>("server_capacity", { connection: toRef(conn) }),
 
   /** Whether each key already exists (asks the server); null = couldn't check. */
   objectsExist: (conn: Connection, bucket: string, keys: string[]) =>

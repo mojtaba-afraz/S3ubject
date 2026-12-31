@@ -58,6 +58,18 @@ fn custom_endpoint(endpoint: &Option<String>) -> Option<&str> {
     endpoint.as_deref().map(str::trim).filter(|e| !e.is_empty())
 }
 
+/// A full URL for a custom endpoint; a bare host means HTTPS.
+pub(crate) fn endpoint_url(endpoint: &str) -> Option<String> {
+    let endpoint = endpoint.trim();
+    if endpoint.is_empty() {
+        None
+    } else if endpoint.starts_with("http://") || endpoint.starts_with("https://") {
+        Some(endpoint.to_owned())
+    } else {
+        Some(format!("https://{endpoint}"))
+    }
+}
+
 async fn build_client(region: &str, endpoint: Option<&str>, keys: Credentials) -> Client {
     let credentials = aws_sdk_s3::config::Credentials::new(
         keys.access_key,
@@ -71,12 +83,7 @@ async fn build_client(region: &str, endpoint: Option<&str>, keys: Credentials) -
         .credentials_provider(credentials)
         .region(aws_config::Region::new(region.to_owned()));
 
-    if let Some(endpoint) = endpoint {
-        let url = if endpoint.starts_with("http://") || endpoint.starts_with("https://") {
-            endpoint.to_owned()
-        } else {
-            format!("https://{endpoint}")
-        };
+    if let Some(url) = endpoint.and_then(endpoint_url) {
         builder = builder.endpoint_url(url);
     }
 

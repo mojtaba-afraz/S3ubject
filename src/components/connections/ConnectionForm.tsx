@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
 import { RadioGroup } from "@/components/ui/radio-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ProviderBadge } from "@/components/common/icons";
 import { ErrorBlock } from "@/components/common/EmptyState";
 import type { Connection, ProviderId } from "@/types";
@@ -21,7 +22,29 @@ export interface SavedResult {
   bucketCount: number | null;
 }
 
-type Errors = Partial<Record<"endpoint" | "region" | "keys", string>>;
+type Errors = Partial<Record<"endpoint" | "region" | "keys" | "plan", string>>;
+
+const PLAN_UNITS = { GB: 1024 ** 3, TB: 1024 ** 4 } as const;
+type PlanUnit = keyof typeof PLAN_UNITS;
+
+/** A saved plan size, shown in the unit it reads best in. */
+function planFields(bytes: number | undefined): { value: string; unit: PlanUnit } {
+  if (!bytes) return { value: "", unit: "GB" };
+  const unit: PlanUnit = bytes >= PLAN_UNITS.TB && Number.isInteger(Math.round((bytes / PLAN_UNITS.TB) * 100) / 100) ? "TB" : "GB";
+  return { value: String(Math.round((bytes / PLAN_UNITS[unit]) * 100) / 100), unit };
+}
+
+/** "100", "1.5", "۱۰۰" or "1,5" → a number; null when it isn't one. */
+function parsePlan(text: string): number | null {
+  const ascii = text
+    .trim()
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[٫,]/g, ".");
+  if (!/^\d+(\.\d+)?$/.test(ascii)) return null;
+  const n = Number(ascii);
+  return n > 0 ? n : null;
+}
 
 /**
  * One form for adding and editing a connection. Keys are tested against the
@@ -50,6 +73,8 @@ export function ConnectionForm({
   const [region, setRegion] = useState(existing?.region ?? PROVIDERS.aws.defaultRegion);
   const [accessKey, setAccessKey] = useState("");
   const [secretKey, setSecretKey] = useState("");
+  const [plan, setPlan] = useState(() => planFields(existing?.capacity).value);
+  const [planUnit, setPlanUnit] = useState<PlanUnit>(() => planFields(existing?.capacity).unit);
   const [showSecret, setShowSecret] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState<"test" | "save" | null>(null);
@@ -85,13 +110,14 @@ export function ConnectionForm({
     if (!editing || keysEntered) {
       if (!accessKey.trim() || !secretKey.trim()) e.keys = t("form.keysRequired");
     }
+    if (plan.trim() && parsePlan(plan) === null) e.plan = t("form.planInvalid");
     return e;
   };
 
   /** A blocked save or test: move to the first problem, which may be scrolled out of view. */
   const showErrors = (e: Errors) => {
     setErrors(e);
-    const first = e.endpoint ? "endpoint" : e.region ? "region" : e.keys ? "ak" : null;
+    const first = e.endpoint ? "endpoint" : e.region ? "region" : e.keys ? "ak" : e.plan ? "plan" : null;
     if (!first) return false;
     const el = document.getElementById(`${uid}-${first}`);
     el?.focus();
@@ -140,6 +166,8 @@ export function ConnectionForm({
         region: d.region,
         endpoint: d.endpoint,
       };
+      const size = parsePlan(plan);
+      if (size !== null) conn.capacity = Math.round(size * PLAN_UNITS[planUnit]);
       if (keysEntered) await credentials.save(conn.id, d.accessKey, d.secretKey);
       saveConnection(conn);
       void loadBuckets(conn.id);
@@ -279,6 +307,41 @@ export function ConnectionForm({
         <KeyRound className="mt-px size-3.5 shrink-0" aria-hidden />
         {errors.keys ?? (editing ? t("form.keepKeys") : t("form.keychainNote"))}
       </p>
+
+      <Field
+        id={`${uid}-plan`}
+        label={t("form.plan")}
+        hint={t("common.optional")}
+        error={errors.plan}
+        help={provider === "minio" || provider === "custom" ? t("form.planHintMinio") : t("form.planHint")}
+      >
+        <div className="flex gap-2">
+          <Input
+            id={`${uid}-plan`}
+            value={plan}
+            onChange={edit(setPlan, "plan")}
+            inputMode="decimal"
+            placeholder="100"
+            className="w-32 tabular"
+            dir="ltr"
+            autoComplete="off"
+            aria-invalid={!!errors.plan}
+            aria-describedby={errors.plan ? `${uid}-plan-err` : `${uid}-plan-help`}
+          />
+          <Select value={planUnit} onValueChange={(v) => setPlanUnit(v as PlanUnit)}>
+            <SelectTrigger className="w-20" aria-label={t("form.planUnit")}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.keys(PLAN_UNITS) as PlanUnit[]).map((u) => (
+                <SelectItem key={u} value={u}>
+                  {u}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </Field>
 
       <div aria-live="polite">
         {testResult?.ok && (

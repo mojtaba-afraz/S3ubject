@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { useStore } from "@/store";
-import { s3, type UsageEntry, type UsagePart } from "@/lib/s3";
+import { s3, type ServerCapacity, type UsageEntry, type UsagePart } from "@/lib/s3";
 import { getFileType, type FileTypeKey } from "@/lib/constants";
 import { friendlyError } from "@/lib/errors";
 import { notify } from "@/lib/notify";
@@ -37,9 +37,15 @@ export const usageKey = (connId: string, bucket: string) => `${connId}/${bucket}
 /** Scans the user asked to stop; checked between stretches. */
 const stopRequested = new Set<string>();
 
+/** Providers whose servers may be MinIO, so their admin API is worth a try. */
+const MAY_BE_MINIO = new Set(["minio", "custom"]);
+
 interface UsageState {
   usage: Record<string, BucketUsage>;
   scans: Record<string, ScanProgress>;
+  /** Drive space reported by the server, by connection id; null = it didn't say. */
+  disk: Record<string, ServerCapacity | null>;
+  checkDisk: (connId: string) => Promise<void>;
   scan: (connId: string, bucket: string) => Promise<void>;
   stop: (connId: string, bucket: string) => void;
 }
@@ -61,6 +67,19 @@ export const useUsage = create<UsageState>()(
     (set, get) => ({
       usage: {},
       scans: {},
+      disk: {},
+
+      checkDisk: async (connId) => {
+        const conn = useStore.getState().connections.find((c) => c.id === connId);
+        if (!conn || !MAY_BE_MINIO.has(conn.provider)) return;
+        let found: ServerCapacity | null = null;
+        try {
+          found = await s3.serverCapacity(conn);
+        } catch {
+          // Not knowing is fine: the plan size, if any, is used instead.
+        }
+        set((s) => ({ disk: { ...s.disk, [connId]: found } }));
+      },
 
       scan: async (connId, bucket) => {
         const key = usageKey(connId, bucket);
