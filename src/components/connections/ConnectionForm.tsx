@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
+import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
+import { RadioGroup } from "@/components/ui/radio-group";
 import { ProviderBadge } from "@/components/common/icons";
 import { ErrorBlock } from "@/components/common/EmptyState";
 import type { Connection, ProviderId } from "@/types";
@@ -144,24 +146,27 @@ export function ConnectionForm({
     <form onSubmit={onSubmit} noValidate className="space-y-5">
       <fieldset>
         <legend className="mb-2 text-sm font-medium">{t("form.provider")}</legend>
-        <div role="radiogroup" className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+        {/* One Tab stop; arrow keys move between providers. */}
+        <RadioGroup
+          value={provider}
+          onValueChange={(v) => pickProvider(v as ProviderId)}
+          className="grid-cols-2 gap-1.5 sm:grid-cols-4"
+          aria-label={t("form.provider")}
+        >
           {PROVIDER_ORDER.map((id) => (
-            <button
+            <RadioGroupPrimitive.Item
               key={id}
-              type="button"
-              role="radio"
-              aria-checked={provider === id}
-              onClick={() => pickProvider(id)}
+              value={id}
               className={cn(
-                "flex h-10 items-center gap-2 rounded-lg border px-2.5 text-start text-xs font-medium transition-colors",
+                "flex h-10 items-center gap-2 rounded-lg border px-2.5 text-start text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                 provider === id ? "border-ring bg-primary/8 ring-1 ring-ring" : "hover:bg-accent"
               )}
             >
               <ProviderBadge provider={id} />
               <span className="min-w-0 leading-tight">{PROVIDERS[id].name}</span>
-            </button>
+            </RadioGroupPrimitive.Item>
           ))}
-        </div>
+        </RadioGroup>
       </fieldset>
 
       <Field id={`${uid}-name`} label={t("form.name")} hint={t("common.optional")}>

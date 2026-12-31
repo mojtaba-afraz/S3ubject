@@ -129,6 +129,16 @@
 }
 
 @layer base {
+  /* Key combinations read the same way in every language ("⌘/", not "/⌘"). */
+  kbd,
+  [data-slot="kbd-group"],
+  [data-slot="command-shortcut"],
+  [data-slot="dropdown-menu-shortcut"],
+  [data-slot="context-menu-shortcut"] {
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+
   * {
     @apply border-border outline-ring/50;
   }
@@ -209,21 +219,7 @@
   }
 }
 
-@utility glass-popover {
-  background: var(--popover);
-  backdrop-filter: blur(24px) saturate(170%);
-  -webkit-backdrop-filter: blur(24px) saturate(170%);
-}
 
-/* Window drag regions (macOS overlay title bar). */
-@utility drag-region {
-  -webkit-app-region: drag;
-  app-region: drag;
-}
-@utility no-drag {
-  -webkit-app-region: no-drag;
-  app-region: no-drag;
-}
 
 /* Numbers in tables line up. */
 @utility tabular {

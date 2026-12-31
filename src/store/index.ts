@@ -76,8 +76,6 @@ interface AppState {
 
   // ── Actions ──────────────────────────────────────────────────
   set: (patch: Partial<AppState>) => void;
-  setScreen: (screen: Screen) => void;
-  setOnboarded: (v: boolean) => void;
 
   saveConnection: (conn: Connection) => void;
   removeConnection: (id: string) => Promise<void>;
@@ -98,7 +96,6 @@ interface AppState {
 
   setSort: (field: SortField) => void;
   select: (keys: string[]) => void;
-  toggleSelected: (key: string) => void;
 }
 
 function toItems(result: ListObjectsResult, prefix: string): FileItem[] {
@@ -182,8 +179,6 @@ export const useStore = create<AppState>()(
         tourStep: null,
 
         set: (patch) => set(patch),
-        setScreen: (screen) => set({ screen }),
-        setOnboarded: (onboarded) => set({ onboarded }),
 
         saveConnection: (c) =>
           set((s) => {
@@ -351,8 +346,6 @@ export const useStore = create<AppState>()(
         setSort: (field) =>
           set((s) => ({ sortField: field, sortDir: s.sortField === field && s.sortDir === "asc" ? "desc" : "asc" })),
         select: (selected) => set({ selected }),
-        toggleSelected: (key) =>
-          set((s) => ({ selected: s.selected.includes(key) ? s.selected.filter((k) => k !== key) : [...s.selected, key] })),
       };
     },
     {

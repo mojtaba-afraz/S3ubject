@@ -56,7 +56,7 @@ export function Sidebar() {
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                {t("nav.addConnection")} <span className="opacity-70">{modKey}N</span>
+                {t("nav.addConnection")} <kbd className="font-sans opacity-70">{modKey}N</kbd>
               </TooltipContent>
             </Tooltip>
           </div>

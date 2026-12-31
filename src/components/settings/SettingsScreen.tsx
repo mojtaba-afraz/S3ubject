@@ -12,9 +12,11 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
+import { RadioGroup } from "@/components/ui/radio-group";
 import { LogoMark, Wordmark } from "@/components/brand/Logo";
 import { PageHeader } from "@/components/shell/PageHeader";
-import type { ThemeMode } from "@/types";
+import type { AccentColor, ThemeMode } from "@/types";
 
 export function SettingsScreen() {
   const { t } = useTranslation();
@@ -54,26 +56,28 @@ export function SettingsScreen() {
               </ToggleGroup>
             </Row>
             <Row label={t("settings.accent")} id="accent">
-              <div role="radiogroup" aria-labelledby="accent" className="flex gap-2">
+              <RadioGroup
+                value={accent}
+                onValueChange={(v) => set({ accent: v as AccentColor })}
+                aria-labelledby="accent"
+                className="flex w-auto gap-2"
+              >
                 {ACCENTS.map((a) => (
-                  <button
+                  <RadioGroupPrimitive.Item
                     key={a}
-                    type="button"
-                    role="radio"
-                    aria-checked={accent === a}
+                    value={a}
                     aria-label={t(`settings.accents.${a}`)}
                     title={t(`settings.accents.${a}`)}
-                    onClick={() => set({ accent: a })}
                     className={cn(
-                      "flex size-7 items-center justify-center rounded-full ring-offset-2 ring-offset-background",
+                      "flex size-7 items-center justify-center rounded-full ring-offset-2 ring-offset-background outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       accent === a && "ring-2 ring-foreground/60"
                     )}
                     style={{ backgroundColor: ACCENT_SWATCH[a] }}
                   >
                     {accent === a && <Check className="size-3.5 text-white" aria-hidden />}
-                  </button>
+                  </RadioGroupPrimitive.Item>
                 ))}
-              </div>
+              </RadioGroup>
             </Row>
             <Row label={t("settings.language")} id="language">
               <Select value={language} onValueChange={(v) => set({ language: v as "en" })}>

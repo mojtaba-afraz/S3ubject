@@ -1,1 +1,1 @@
-{"default":{"identifier":"default","description":"Core permissions for S3ubject","local":true,"windows":["main"],"permissions":["core:default","core:window:allow-toggle-maximize","core:window:allow-start-dragging","dialog:allow-open","dialog:allow-save","shell:allow-open","fs:default"]}}
+{"default":{"identifier":"default","description":"Core permissions for S3ubject","local":true,"windows":["main"],"permissions":["core:default","core:window:allow-toggle-maximize","core:window:allow-start-dragging","dialog:allow-open","dialog:allow-save","shell:allow-open"]}}

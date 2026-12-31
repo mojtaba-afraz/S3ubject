@@ -37,7 +37,7 @@ function Tip({ label, shortcut, children }: { label: string; shortcut?: string; 
       <TooltipTrigger asChild>{children}</TooltipTrigger>
       <TooltipContent>
         {label}
-        {shortcut && <span className="ms-1.5 opacity-70">{shortcut}</span>}
+        {shortcut && <kbd className="ms-1.5 font-sans opacity-70">{shortcut}</kbd>}
       </TooltipContent>
     </Tooltip>
   );
@@ -83,7 +83,7 @@ export function Toolbar() {
       <nav aria-label={t("toolbar.breadcrumb")} className="min-w-0 flex-1" data-tauri-drag-region>
         <ol className="flex min-w-0 items-center gap-0.5 text-sm" data-tauri-drag-region>
           {conn && (
-            <li className="flex min-w-0 shrink-[2] items-center max-lg:hidden">
+            <li className="flex min-w-0 shrink-[2] items-center max-xl:hidden">
               <button
                 type="button"
                 onClick={closeBucket}
@@ -95,7 +95,7 @@ export function Toolbar() {
           )}
           {bucket && (
             <>
-              <Sep className="max-lg:hidden" />
+              <Sep className="max-xl:hidden" />
               <li className="flex min-w-0 shrink items-center">
                 <button
                   type="button"

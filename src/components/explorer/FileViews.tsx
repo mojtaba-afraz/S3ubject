@@ -18,10 +18,24 @@ import type { FileItem, SortField } from "@/types";
  * range, Enter opens, Delete asks to delete, the menu key or Shift+F10 opens
  * the item's menu, Esc clears.
  */
+/**
+ * Set when the keyboard opens a folder or goes up, so the next listing takes
+ * focus (its first item, or the folder we came from) instead of leaving it on
+ * the page body when the focused row disappears.
+ */
+let focusAfterLoad: { name: string | null } | null = null;
+
+/** Go up a folder and, once the parent is listed, focus the folder we left. */
+export function goUpKeepingFocus() {
+  const { path, goUp } = useStore.getState();
+  if (!path.length) return;
+  focusAfterLoad = { name: path[path.length - 1] };
+  goUp();
+}
+
 function useItemNavigation(items: FileItem[], columns: () => number) {
   const selected = useStore((s) => s.selected);
   const select = useStore((s) => s.select);
-  const goUp = useStore((s) => s.goUp);
   const [focus, setFocus] = useState(0);
   const anchor = useRef(0);
   const container = useRef<HTMLDivElement>(null);
@@ -36,6 +50,21 @@ function useItemNavigation(items: FileItem[], columns: () => number) {
     const el = container.current?.querySelector<HTMLElement>(`[data-index="${i}"]`);
     el?.focus({ preventScroll: true });
     el?.scrollIntoView({ block: "nearest" });
+  };
+
+  useEffect(() => {
+    if (!focusAfterLoad || items.length === 0) return;
+    const { name } = focusAfterLoad;
+    focusAfterLoad = null;
+    const i = Math.max(0, name == null ? 0 : items.findIndex((x) => x.kind === "folder" && x.name === name));
+    anchor.current = i;
+    if (name != null) select([items[i].key]);
+    requestAnimationFrame(() => focusItem(i));
+  }, [items]); // only when a new listing arrives
+
+  const openWithKeyboard = (item: FileItem) => {
+    if (item.kind === "folder") focusAfterLoad = { name: null };
+    itemActions.open(item);
   };
 
   const rangeKeys = (a: number, b: number) => items.slice(Math.min(a, b), Math.max(a, b) + 1).map((i) => i.key);
@@ -64,7 +93,8 @@ function useItemNavigation(items: FileItem[], columns: () => number) {
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (items.length === 0) return;
+    // Menus are portalled but React still bubbles their keys up to here.
+    if (items.length === 0 || !container.current?.contains(e.target as Node)) return;
     const move = (to: number) => {
       e.preventDefault();
       const i = Math.max(0, Math.min(items.length - 1, to));
@@ -80,10 +110,10 @@ function useItemNavigation(items: FileItem[], columns: () => number) {
 
     if (e.key === "ArrowUp" && hasMod(e)) {
       e.preventDefault();
-      goUp();
+      goUpKeepingFocus();
     } else if (e.key === "ArrowDown" && hasMod(e) && item) {
       e.preventDefault();
-      itemActions.open(item);
+      openWithKeyboard(item);
     } else if (e.key === "ArrowDown") move(focus + cols);
     else if (e.key === "ArrowUp") move(focus - cols);
     else if (e.key === "ArrowRight" && cols > 1) move(focus + (document.dir === "rtl" ? -1 : 1));
@@ -92,7 +122,7 @@ function useItemNavigation(items: FileItem[], columns: () => number) {
     else if (e.key === "End") move(items.length - 1);
     else if (e.key === "Enter" && item) {
       e.preventDefault();
-      itemActions.open(item);
+      openWithKeyboard(item);
     } else if (e.key === " " && item) {
       e.preventDefault();
       select(selected.includes(item.key) ? selected.filter((k) => k !== item.key) : [...selected, item.key]);
@@ -106,7 +136,7 @@ function useItemNavigation(items: FileItem[], columns: () => number) {
       if (target?.kind === "file") itemActions.askDelete(target);
     } else if (e.key === "Backspace" && !isMac) {
       e.preventDefault();
-      goUp();
+      goUpKeepingFocus();
     } else if (e.key === "Escape" && selected.length) {
       e.preventDefault();
       select([]);
@@ -212,7 +242,7 @@ export function FileList({ items }: { items: FileItem[] }) {
               onClick={(e) => nav.onItemClick(e, i)}
               onDoubleClick={() => itemActions.open(item)}
               className={cn(
-                "group/row flex h-8 items-center gap-3 px-4 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                "group/row flex h-8 items-center gap-3 px-4 outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring",
                 isSelected ? "bg-selection" : "hover:bg-muted/70"
               )}
             >
@@ -260,8 +290,9 @@ export function FileGrid({ items }: { items: FileItem[] }) {
         nav.container.current = el;
         gridRef.current = el;
       }}
-      role="grid"
+      role="listbox"
       aria-multiselectable
+      aria-orientation="horizontal"
       aria-label={t("explorer.listLabel", { location: `${bucket}/${prefixOf(path)}` })}
       onKeyDown={nav.onKeyDown}
       className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-1 p-3"
@@ -271,7 +302,7 @@ export function FileGrid({ items }: { items: FileItem[] }) {
         return (
           <ItemContextMenu key={item.key} item={item} onOpen={() => nav.onItemMenu(i)}>
             <div
-              role="gridcell"
+              role="option"
               aria-selected={isSelected}
               data-index={i}
               tabIndex={i === nav.focus ? 0 : -1}
@@ -280,7 +311,7 @@ export function FileGrid({ items }: { items: FileItem[] }) {
               onDoubleClick={() => itemActions.open(item)}
               title={item.name}
               className={cn(
-                "flex flex-col items-center gap-2 rounded-lg px-2 pt-4 pb-2.5 text-center outline-none focus-visible:outline-2 focus-visible:outline-ring",
+                "flex flex-col items-center gap-2 rounded-lg px-2 pt-4 pb-2.5 text-center outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring",
                 isSelected ? "bg-selection" : "hover:bg-muted/70"
               )}
             >

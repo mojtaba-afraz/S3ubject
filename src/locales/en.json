@@ -1,25 +1,20 @@
 {
   "app": {
-    "name": "S3ubject",
     "tagline": "A fast, open-source desktop client for S3-compatible storage."
   },
   "common": {
     "cancel": "Cancel",
     "close": "Close",
-    "save": "Save",
     "back": "Back",
     "retry": "Try again",
     "refresh": "Refresh",
     "copy": "Copy",
-    "copied": "Copied",
     "copyDetails": "Copy details",
     "details": "Details",
     "hideDetails": "Hide details",
     "more": "More actions",
     "loading": "Loading…",
-    "done": "Done",
-    "optional": "optional",
-    "comingSoon": "Coming soon"
+    "optional": "optional"
   },
   "nav": {
     "storage": "Storage",
@@ -33,8 +28,7 @@
     "loadingBuckets": "Loading buckets…",
     "bucketsFailed": "Couldn't load buckets",
     "edit": "Edit connection",
-    "remove": "Remove connection",
-    "toggle": "Show or hide buckets of {{name}}"
+    "remove": "Remove connection"
   },
   "status": {
     "connected": "Connected",
@@ -80,7 +74,6 @@
       "action": "Add connection"
     },
     "noBucket": {
-      "title": "Choose a bucket",
       "body": "Pick a bucket to see its files.",
       "empty": "This connection has no buckets yet.",
       "create": "Create a bucket"
@@ -121,13 +114,10 @@
     "key": "Key",
     "size": "Size",
     "modified": "Last modified",
-    "type": "Type",
     "etag": "ETag",
     "storageClass": "Storage class",
     "location": "Location",
-    "preview": "Preview",
     "previewTruncated": "Showing the first {{size}}.",
-    "noPreview": "No preview for this kind of file.",
     "previewFailed": "Couldn't load the preview.",
     "imageAlt": "Preview of {{name}}",
     "folderBody": "A folder groups objects whose keys start with this name."
@@ -181,8 +171,7 @@
     "save": "Save connection",
     "saving": "Saving…",
     "saveAnyway": "Save without listing buckets",
-    "saved": "Saved {{name}}",
-    "advanced": "Advanced"
+    "saved": "Saved {{name}}"
   },
   "onboarding": {
     "welcomeTitle": "Welcome to <brand/>",

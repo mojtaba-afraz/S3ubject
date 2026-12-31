@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Copy, ExternalLink, FolderOpen, Info, Link2, Trash2 } from "lucide-react";
 import {
@@ -41,10 +41,25 @@ function useEntries(item: FileItem): Entry[] {
 /** Right-click (or the menu key / Shift+F10) on a row or tile. */
 export function ItemContextMenu({ item, children, onOpen }: { item: FileItem; children: ReactNode; onOpen?: () => void }) {
   const entries = useEntries(item);
+  // Radix leaves focus on the page when a context menu closes; put it back.
+  const returnTo = useRef<HTMLElement | null>(null);
   return (
-    <ContextMenu onOpenChange={(open) => open && onOpen?.()}>
+    <ContextMenu
+      onOpenChange={(open) => {
+        if (!open) return;
+        returnTo.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        onOpen?.();
+      }}
+    >
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
-      <ContextMenuContent className="w-56">
+      <ContextMenuContent
+        className="w-56"
+        onCloseAutoFocus={(e) => {
+          if (!returnTo.current?.isConnected) return;
+          e.preventDefault();
+          returnTo.current.focus({ preventScroll: true });
+        }}
+      >
         {entries.map((e, i) =>
           e === "sep" ? (
             <ContextMenuSeparator key={i} />

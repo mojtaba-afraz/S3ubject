@@ -2,7 +2,6 @@
 const ua = typeof navigator === "undefined" ? "" : navigator.userAgent;
 
 export const isMac = /Macintosh|Mac OS X/.test(ua);
-export const isWindows = /Windows/.test(ua);
 
 /** Label of the main shortcut modifier: ⌘ on macOS, Ctrl elsewhere. */
 export const modKey = isMac ? "⌘" : "Ctrl";
