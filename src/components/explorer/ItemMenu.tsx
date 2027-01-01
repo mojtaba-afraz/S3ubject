@@ -1,6 +1,6 @@
 import { useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Copy, ExternalLink, FolderOpen, Info, Link2, Trash2 } from "lucide-react";
+import { Copy, Download, ExternalLink, FolderOpen, Info, Link2, Trash2 } from "lucide-react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { useStore } from "@/store";
@@ -13,10 +13,20 @@ function useEntries(item: FileItem): Entry[] {
   const { t } = useTranslation();
   // Right-click inside a multi-selection keeps it; delete would only hit one item.
   const many = useStore((s) => s.selected.length > 1 && s.selected.includes(item.key));
+  const count = useStore((s) => s.selected.length);
   const manyDelete: Entry = { id: "del", icon: <Trash2 />, label: t("explorer.actions.deleteManySoon"), run: () => {}, disabled: true };
+  const download: Entry = many
+    ? {
+        id: "download",
+        icon: <Download />,
+        label: `${t("transfers.downloadMany", { count })}…`,
+        run: () => void itemActions.downloadSelection(),
+      }
+    : { id: "download", icon: <Download />, label: `${t("transfers.downloadOne")}…`, run: () => void itemActions.download(item) };
   if (item.kind === "folder") {
     return [
       { id: "open", icon: <FolderOpen />, label: t("explorer.actions.open"), run: () => itemActions.open(item) },
+      download,
       { id: "key", icon: <Copy />, label: t("explorer.actions.copyKey"), run: () => void itemActions.copyKey(item) },
       "sep",
       many ? manyDelete : { id: "del", icon: <Trash2 />, label: t("explorer.actions.deleteFolderSoon"), run: () => {}, disabled: true },
@@ -24,6 +34,7 @@ function useEntries(item: FileItem): Entry[] {
   }
   return [
     { id: "details", icon: <Info />, label: t("explorer.actions.details"), run: () => itemActions.open(item) },
+    download,
     { id: "browser", icon: <ExternalLink />, label: t("explorer.actions.openInBrowser"), run: () => void itemActions.openInBrowser(item) },
     { id: "link", icon: <Link2 />, label: t("explorer.actions.copyLink"), run: () => void itemActions.copyLink(item) },
     { id: "key", icon: <Copy />, label: t("explorer.actions.copyKey"), run: () => void itemActions.copyKey(item) },

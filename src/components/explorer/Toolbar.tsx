@@ -1,6 +1,19 @@
 import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowUp, Copy, FolderPlus, LayoutGrid, List, MoreHorizontal, PanelRight, RefreshCw, Search, Upload, X } from "lucide-react";
+import {
+  ArrowUp,
+  Copy,
+  Download,
+  FolderPlus,
+  LayoutGrid,
+  List,
+  MoreHorizontal,
+  PanelRight,
+  RefreshCw,
+  Search,
+  Upload,
+  X,
+} from "lucide-react";
 import { useStore } from "@/store";
 import { actions, SEARCH_INPUT_ID } from "@/lib/actions";
 import { modKey } from "@/lib/platform";
@@ -18,6 +31,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { BucketIcon } from "@/components/common/icons";
+import { itemActions } from "./itemActions";
 
 function Tip({ label, shortcut, children }: { label: string; shortcut?: string; children: React.ReactNode }) {
   return (
@@ -41,6 +55,7 @@ export function Toolbar() {
   const viewMode = useStore((s) => s.viewMode);
   const detailsOpen = useStore((s) => s.detailsOpen);
   const loading = useStore((s) => s.listing.loading);
+  const selectedCount = useStore((s) => s.selected.length);
   const set = useStore((s) => s.set);
   const goToPath = useStore((s) => s.goToPath);
   const goUp = useStore((s) => s.goUp);
@@ -227,6 +242,13 @@ export function Toolbar() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+
+          {selectedCount > 0 && (
+            <Button variant="outline" size="sm" onClick={() => void itemActions.downloadSelection()}>
+              <Download />
+              {selectedCount > 1 ? t("transfers.downloadMany", { count: selectedCount }) : t("transfers.downloadOne")}
+            </Button>
+          )}
 
           <Tip label={t("toolbar.upload")} shortcut={`${modKey}U`}>
             <Button size="sm" onClick={actions.upload}>
