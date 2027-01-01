@@ -10,7 +10,6 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 export const commands = {
 	listBuckets: (connection: ConnectionRef, options?: InvokeOptions) => __TAURI_INVOKE<BucketInfo[]>("list_buckets", { connection }, options),
 	listObjects: (connection: ConnectionRef, bucket: string, prefix: string | null, continuationToken: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ListObjectsResult>("list_objects", { connection, bucket, prefix, continuationToken }, options),
-	uploadObject: (connection: ConnectionRef, bucket: string, key: string, filePath: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("upload_object", { connection, bucket, key, filePath }, options),
 	deleteObject: (connection: ConnectionRef, bucket: string, key: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_object", { connection, bucket, key }, options),
 	getPresignedUrl: (connection: ConnectionRef, bucket: string, key: string, expiresInSeconds: number, options?: InvokeOptions) => __TAURI_INVOKE<string>("get_presigned_url", { connection, bucket, key, expiresInSeconds }, options),
 	/** Checks keys that are not saved yet, and returns the buckets they can see. */
@@ -46,6 +45,35 @@ export const commands = {
 	/** Deleting keys that were never saved is not an error. */
 	deleteCredentials: (connectionId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_credentials", { connectionId }, options),
 	hasCredentials: (connectionId: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("has_credentials", { connectionId }, options),
+	/**
+	 * Queues uploads to `bucket`. `prefix` is the folder they go to, for the
+	 * panel; each source names its own keys.
+	 */
+	startUpload: (connection: ConnectionRef, bucket: string, prefix: string, label: string, sources: UploadSource[], options?: InvokeOptions) => __TAURI_INVOKE<BatchSnapshot>("start_upload", { connection, bucket, prefix, label, sources }, options),
+	/**
+	 * What uploading a local folder would do: its files, their size, and how
+	 * many already exist in the bucket.
+	 */
+	inspectFolder: (connection: ConnectionRef, bucket: string, keyPrefix: string, path: string, skipHidden: boolean, options?: InvokeOptions) => __TAURI_INVOKE<FolderSummary>("inspect_folder", { connection, bucket, keyPrefix, path, skipHidden }, options),
+	startDownload: (connection: ConnectionRef, bucket: string, prefix: string, label: string, sources: DownloadSource[], options?: InvokeOptions) => __TAURI_INVOKE<BatchSnapshot>("start_download", { connection, bucket, prefix, label, sources }, options),
+	cancelTransfer: (batch: number, options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_transfer", { batch }, options),
+	retryTransfer: (batch: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("retry_transfer", { batch }, options),
+	/** Removes a finished batch from the list. False while it still runs. */
+	dismissTransfer: (batch: number, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("dismiss_transfer", { batch }, options),
+	/** Removes every batch whose files are all done. */
+	clearTransfers: (options?: InvokeOptions) => __TAURI_INVOKE<number[]>("clear_transfers", undefined, options),
+	/** Every batch, for a window that was reloaded. */
+	listTransfers: (options?: InvokeOptions) => __TAURI_INVOKE<BatchSnapshot[]>("list_transfers", undefined, options),
+	/** How many transfers run at once (1–8). */
+	setTransferConcurrency: (concurrency: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_transfer_concurrency", { concurrency }, options),
+};
+
+/** Events */
+export const events = {
+	transferBatchAdded: makeEvent<TransferBatchAdded, TransferBatchAdded>("transfer-batch-added"),
+	transferChanged: makeEvent<TransferChanged, TransferChanged>("transfer-changed"),
+	transfersProgress: makeEvent<TransfersProgress, TransfersProgress>("transfers-progress"),
+	transfersRemoved: makeEvent<TransfersRemoved, TransfersRemoved>("transfers-removed"),
 };
 
 /** Built-in Tauri events */
@@ -85,6 +113,25 @@ export const tauriEvents = {
 };
 
 /* Types */
+export type BatchInfo = {
+	id: number,
+	direction: Direction,
+	/**  The caller's name for the connection (the engine does not use it). */
+	connection_id: string,
+	bucket: string,
+	/**  What the user picked: a file name, a folder name, "3 files". */
+	label: string,
+	/**  The folder in the bucket that uploads go to or downloads come from. */
+	prefix: string,
+	/**  The local folder or file a download is saved to; empty for uploads. */
+	local_root: string,
+};
+
+export type BatchSnapshot = {
+	batch: BatchInfo,
+	files: TransferInfo[],
+};
+
 export type BucketInfo = {
 	name: string,
 	creation_date?: string | null,
@@ -118,6 +165,19 @@ export type ConnectionRef = {
 	endpoint?: string | null,
 };
 
+export type Direction = "Upload" | "Download";
+
+/**  Something picked for download. */
+export type DownloadSource = 
+/**
+ *  Saved at `dest`. With `unique`, a number is added to the name when
+ *  a file is already there; without, it is replaced (the save dialog
+ *  has asked).
+ */
+{ type: "File"; key: string; size: number; dest: string; unique: boolean } | 
+/**  Everything under `prefix`, in a new folder in `dest_dir`. */
+{ type: "Folder"; prefix: string; dest_dir: string };
+
 export type ErrorKind = 
 /**  The access key is unknown, or the secret does not match it. */
 "InvalidCredentials" | 
@@ -133,10 +193,33 @@ export type ErrorKind =
 "Tls" | 
 /**  The server does not offer this operation. */
 "NotSupported" | 
+/**
+ *  The server is overloaded or failed for a moment (5xx, SlowDown):
+ *  trying again later may work.
+ */
+"ServerBusy" | 
+/**  The user stopped it. */
+"Cancelled" | 
+/**  A local file or folder could not be read or written. */
+"LocalFile" | 
+/**
+ *  An object name that cannot be saved safely on this computer, such
+ *  as one with `..` in it.
+ */
+"UnsafeName" | 
 /**  No keys are saved for the connection. */
 "NoKeys" | 
 /**  The system keychain could not be reached. */
 "Keychain" | "Other";
+
+/**  What uploading a local folder would do, before it starts. */
+export type FolderSummary = {
+	name: string,
+	files: number,
+	bytes: number,
+	/**  Files whose key is already taken in the bucket. */
+	existing: number,
+};
 
 export type LargeObject = {
 	key: string,
@@ -152,11 +235,11 @@ export type ListObjectsResult = {
 	continuation_token?: string | null,
 };
 
-/**  A local file picked or dropped for upload. */
+/**  A local file or folder picked or dropped for upload. */
 export type LocalFile = {
 	/**  `None` when the path is missing or unreadable. */
 	size?: number | null,
-	/**  A folder: uploading folders is not supported yet. */
+	/**  A folder, uploaded with everything in it. */
 	dir: boolean,
 };
 
@@ -166,6 +249,16 @@ export type ObjectInfo = {
 	last_modified?: string | null,
 	e_tag?: string | null,
 	storage_class?: string | null,
+};
+
+/**  How far a running transfer has come. */
+export type ProgressInfo = {
+	id: number,
+	batch: number,
+	bytes_done: number,
+	bytes_per_second: number,
+	/**  `None` while nothing is moving. */
+	eta_seconds?: number | null,
 };
 
 export type ServerCapacity = {
@@ -180,6 +273,41 @@ export type TextPreview = {
 	/**  The object is longer than what was read. */
 	truncated: boolean,
 };
+
+/**  A batch was queued, with all its files. */
+export type TransferBatchAdded = BatchSnapshot;
+
+/**  One file started, finished, failed or was cancelled or queued again. */
+export type TransferChanged = TransferInfo;
+
+/**  One file of a batch. */
+export type TransferInfo = {
+	id: number,
+	batch: number,
+	key: string,
+	/**
+	 *  The local file: read for an upload, written for a download. Empty
+	 *  for a folder marker or a refused download.
+	 */
+	local_path: string,
+	state: TransferState,
+	bytes_done: number,
+	bytes_total: number,
+	error?: CommandError | null,
+};
+
+export type TransferState = "Queued" | "Running" | "Done" | "Failed" | "Cancelled";
+
+/**  A few times a second while anything runs: each running file. */
+export type TransfersProgress = ProgressInfo[];
+
+/**  Batches the engine no longer keeps. */
+export type TransfersRemoved = number[];
+
+/**  Something picked or dropped for upload. */
+export type UploadSource = { type: "File"; path: string; key: string } | 
+/**  Uploaded under `key_prefix` + the folder's name. */
+{ type: "Folder"; path: string; key_prefix: string; skip_hidden: boolean; replace_existing: boolean };
 
 /**  Objects and bytes counted by a usage scan. */
 export type UsageEntry = {

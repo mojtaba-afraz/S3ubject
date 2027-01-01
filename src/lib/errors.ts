@@ -25,6 +25,10 @@ const BY_KIND: Record<ErrorKind, string | null> = {
   NotSupported: "errors.notSupported",
   NoKeys: "errors.noKeys",
   Keychain: "errors.keychain",
+  ServerBusy: "errors.serverBusy",
+  Cancelled: "errors.cancelled",
+  LocalFile: "errors.localFile",
+  UnsafeName: "errors.unsafeName",
   // Not sorted on the Rust side: the text rules below may still know it.
   Other: null,
 };

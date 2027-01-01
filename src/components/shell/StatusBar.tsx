@@ -2,8 +2,10 @@ import { useTranslation } from "react-i18next";
 import { useStore } from "@/store";
 import { formatBytes } from "@/lib/format";
 import { ProviderBadge } from "@/components/common/icons";
+import { TransfersSummary } from "@/components/transfers/TransfersPanel";
+import { useTransfers } from "@/store/transfers";
 
-/** Real numbers only: what is loaded, what is selected, and where. */
+/** Real numbers only: what is loaded, what is selected, where, and what is moving. */
 export function StatusBar() {
   const { t } = useTranslation();
   const screen = useStore((s) => s.screen);
@@ -11,8 +13,16 @@ export function StatusBar() {
   const selected = useStore((s) => s.selected);
   const bucket = useStore((s) => s.selectedBucket);
   const conn = useStore((s) => s.connections.find((c) => c.id === s.selectedConnectionId));
+  const anyTransfers = useTransfers((s) => s.order.length > 0 || s.open);
 
-  if (screen !== "explorer") return null;
+  if (screen !== "explorer") {
+    // Elsewhere, only the transfers are worth a line.
+    return anyTransfers ? (
+      <footer className="flex h-7 shrink-0 items-center justify-end gap-3 border-t px-3 text-xs text-muted-foreground tabular">
+        <TransfersSummary />
+      </footer>
+    ) : null;
+  }
 
   const files = listing.items.filter((i) => i.kind === "file");
   const total = files.reduce((sum, f) => sum + (f.size ?? 0), 0);
@@ -47,6 +57,9 @@ export function StatusBar() {
       ) : (
         <span>{t("statusbar.noBucket")}</span>
       )}
+      <span className={selected.length > 0 && conn && bucket ? "" : "ms-auto"}>
+        <TransfersSummary />
+      </span>
     </footer>
   );
 }

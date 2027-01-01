@@ -54,6 +54,8 @@ interface AppState {
   accent: AccentColor;
   language: Language;
   viewMode: ViewMode;
+  /** Transfers that run at once (1–8), sent to the Rust side. */
+  transferConcurrency: number;
   selectedConnectionId: string | null;
   selectedBucket: string | null;
 
@@ -164,6 +166,7 @@ export const useStore = create<AppState>()(
         accent: "cobalt",
         language: "en",
         viewMode: "list",
+        transferConcurrency: 3,
         selectedConnectionId: null,
         selectedBucket: null,
 
@@ -423,6 +426,7 @@ export const useStore = create<AppState>()(
         accent: s.accent,
         language: s.language,
         viewMode: s.viewMode,
+        transferConcurrency: s.transferConcurrency,
         selectedConnectionId: s.selectedConnectionId,
         selectedBucket: s.selectedBucket,
       }),

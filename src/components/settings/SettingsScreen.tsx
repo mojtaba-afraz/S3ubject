@@ -16,6 +16,8 @@ import { RadioGroup } from "@/components/ui/radio-group";
 import { LogoMark, Wordmark } from "@/components/brand/Logo";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { openExternal } from "@/lib/system";
+import { transfers } from "@/lib/s3";
+import { formatNumber } from "@/lib/format";
 import type { AccentColor, ThemeMode } from "@/types";
 
 export function SettingsScreen() {
@@ -24,6 +26,7 @@ export function SettingsScreen() {
   const accent = useStore((s) => s.accent);
   const language = useStore((s) => s.language);
   const welcomeNextStart = useStore((s) => s.welcomeNextStart);
+  const concurrency = useStore((s) => s.transferConcurrency);
   const set = useStore((s) => s.set);
   const [version, setVersion] = useState("");
   useEffect(() => {
@@ -90,6 +93,30 @@ export function SettingsScreen() {
                   <SelectItem value="fa" disabled>
                     {t("settings.persianSoon")}
                   </SelectItem>
+                </SelectContent>
+              </Select>
+            </Row>
+          </Section>
+
+          <Section title={t("settings.transfers")}>
+            <Row label={t("settings.concurrency")} description={t("settings.concurrencyBody")} id="concurrency">
+              <Select
+                value={String(concurrency)}
+                onValueChange={(v) => {
+                  const n = Number(v);
+                  set({ transferConcurrency: n });
+                  void transfers.setConcurrency(n).catch(() => {});
+                }}
+              >
+                <SelectTrigger className="w-24" aria-labelledby="concurrency">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                    <SelectItem key={n} value={String(n)}>
+                      {formatNumber(n)}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </Row>

@@ -82,3 +82,16 @@ export function formatShare(part: number, total: number): string {
   if (r > 0 && r < 0.01) return `<${new Intl.NumberFormat(i18n.language, { style: "percent" }).format(0.01)}`;
   return new Intl.NumberFormat(i18n.language, { style: "percent", maximumFractionDigits: 0 }).format(r);
 }
+
+/** "45 s", "3 min", "1 h 5 min" in the active language. */
+export function formatDuration(seconds: number): string {
+  const unit = (value: number, u: "second" | "minute" | "hour") =>
+    new Intl.NumberFormat(i18n.language, { style: "unit", unit: u, unitDisplay: "short" }).format(value);
+  const s = Math.max(0, Math.round(seconds));
+  if (s < 60) return isolate(unit(s, "second"));
+  const m = Math.round(s / 60);
+  if (m < 60) return isolate(unit(m, "minute"));
+  const h = Math.floor(m / 60);
+  const rest = m % 60;
+  return isolate(rest ? `${unit(h, "hour")} ${unit(rest, "minute")}` : unit(h, "hour"));
+}

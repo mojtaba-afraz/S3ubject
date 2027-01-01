@@ -2,7 +2,6 @@
 //! connection's keys in the keychain, calls the core, and hands the result
 //! to the frontend.
 
-use std::path::Path;
 use std::time::Duration;
 
 use s3ubject_core::{
@@ -25,7 +24,7 @@ pub struct ConnectionRef {
 }
 
 impl ConnectionRef {
-    fn settings(&self) -> Settings {
+    pub(crate) fn settings(&self) -> Settings {
         Settings::new(&self.region, self.endpoint.as_deref())
     }
 }
@@ -74,21 +73,6 @@ pub async fn list_objects(
         .await?
         .list_objects(&bucket, prefix.as_deref(), continuation_token.as_deref())
         .await
-}
-
-#[tauri::command]
-pub async fn upload_object(
-    clients: State<'_, ClientCache>,
-    connection: ConnectionRef,
-    bucket: String,
-    key: String,
-    file_path: String,
-) -> Result<String, Error> {
-    open(&clients, &connection)
-        .await?
-        .upload_file(&bucket, &key, Path::new(&file_path))
-        .await?;
-    Ok(format!("Uploaded {key} to {bucket}"))
 }
 
 #[tauri::command]
@@ -206,12 +190,12 @@ pub async fn server_capacity(
     })
 }
 
-/// A local file picked or dropped for upload.
+/// A local file or folder picked or dropped for upload.
 #[derive(Debug, Serialize, Type)]
 pub struct LocalFile {
     /// `None` when the path is missing or unreadable.
     pub size: Option<u64>,
-    /// A folder: uploading folders is not supported yet.
+    /// A folder, uploaded with everything in it.
     pub dir: bool,
 }
 

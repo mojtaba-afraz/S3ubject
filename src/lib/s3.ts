@@ -1,17 +1,25 @@
-import { commands, type ConnectionRef } from "@/lib/bindings";
+import { commands, type ConnectionRef, type DownloadSource, type UploadSource } from "@/lib/bindings";
 import type { Connection } from "@/types";
 
 // The calls and their types are generated from the Rust commands
 // (src/lib/bindings.ts). This file only adds what the app needs on top:
 // connections as the store keeps them, and waiting for the keychain.
 export type {
+  BatchInfo,
+  BatchSnapshot,
   BucketInfo,
   CommandError,
+  DownloadSource,
   ErrorKind,
+  FolderSummary,
   ListObjectsResult,
   ObjectInfo,
+  ProgressInfo,
   ServerCapacity,
   TextPreview,
+  TransferInfo,
+  TransferState,
+  UploadSource,
   UsageEntry,
   UsagePart,
 } from "@/lib/bindings";
@@ -67,9 +75,6 @@ export const s3 = {
   listObjects: (conn: Connection, bucket: string, prefix?: string, continuationToken?: string) =>
     whenReady(() => commands.listObjects(toRef(conn), bucket, prefix ?? null, continuationToken ?? null)),
 
-  uploadObject: (conn: Connection, bucket: string, key: string, filePath: string) =>
-    whenReady(() => commands.uploadObject(toRef(conn), bucket, key, filePath)),
-
   deleteObject: (conn: Connection, bucket: string, key: string) => whenReady(() => commands.deleteObject(toRef(conn), bucket, key)),
 
   createBucket: (conn: Connection, name: string) => whenReady(() => commands.createBucket(toRef(conn), name)),
@@ -79,6 +84,10 @@ export const s3 = {
   /** The start of an object as text, for the details panel. */
   previewText: (conn: Connection, bucket: string, key: string, maxBytes: number) =>
     whenReady(() => commands.previewObjectText(toRef(conn), bucket, key, maxBytes)),
+
+  /** What uploading a local folder would do: files, bytes, and how many already exist. */
+  inspectFolder: (conn: Connection, bucket: string, keyPrefix: string, path: string, skipHidden: boolean) =>
+    whenReady(() => commands.inspectFolder(toRef(conn), bucket, keyPrefix, path, skipHidden)),
 
   /** Local files picked for upload: size (null when unreadable) and whether it is a folder. */
   fileSizes: (paths: string[]) => commands.fileSizes(paths),
@@ -95,4 +104,22 @@ export const s3 = {
 
   getPresignedUrl: (conn: Connection, bucket: string, key: string, expiresInSeconds = 3600) =>
     whenReady(() => commands.getPresignedUrl(toRef(conn), bucket, key, expiresInSeconds)),
+};
+
+/**
+ * The transfer queue on the Rust side. Starting returns at once; what
+ * happens next arrives as events (see useTransferEvents).
+ */
+export const transfers = {
+  /** `prefix` is the folder the files go to; each source names its own keys. */
+  upload: (conn: Connection, bucket: string, prefix: string, label: string, sources: UploadSource[]) =>
+    whenReady(() => commands.startUpload(toRef(conn), bucket, prefix, label, sources)),
+  download: (conn: Connection, bucket: string, prefix: string, label: string, sources: DownloadSource[]) =>
+    whenReady(() => commands.startDownload(toRef(conn), bucket, prefix, label, sources)),
+  cancel: (batch: number) => commands.cancelTransfer(batch),
+  retry: (batch: number) => commands.retryTransfer(batch),
+  dismiss: (batch: number) => commands.dismissTransfer(batch),
+  clearFinished: () => commands.clearTransfers(),
+  list: () => commands.listTransfers(),
+  setConcurrency: (n: number) => commands.setTransferConcurrency(n),
 };

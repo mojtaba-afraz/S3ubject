@@ -6,6 +6,7 @@ import { useStore } from "@/store";
 import { useAppearance } from "@/hooks/useAppearance";
 import { useGlobalShortcuts } from "@/hooks/useGlobalShortcuts";
 import { useFileDrop } from "@/hooks/useFileDrop";
+import { useTransferEvents } from "@/hooks/useTransferEvents";
 import { Sidebar } from "@/components/shell/Sidebar";
 import { StatusBar } from "@/components/shell/StatusBar";
 import { FileExplorer } from "@/components/explorer/FileExplorer";
@@ -15,6 +16,7 @@ import { UsageScreen } from "@/components/usage/UsageScreen";
 import { Onboarding } from "@/components/onboarding/Onboarding";
 import { Tour } from "@/components/onboarding/Tour";
 import { Dialogs } from "@/components/dialogs/Dialogs";
+import { TransfersPanel } from "@/components/transfers/TransfersPanel";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 
 /** After a crash: close every dialog and overlay so the app is usable again. */
@@ -39,6 +41,7 @@ export default function App() {
 
   useGlobalShortcuts(onboarded);
   useFileDrop();
+  useTransferEvents();
   useRestoreSession(onboarded);
 
   return (
@@ -54,6 +57,9 @@ export default function App() {
                   {screen === "connections" && <ConnectionsScreen />}
                   {screen === "usage" && <UsageScreen />}
                   {screen === "settings" && <SettingsScreen />}
+                </ErrorBoundary>
+                <ErrorBoundary>
+                  <TransfersPanel />
                 </ErrorBoundary>
                 <StatusBar />
               </main>

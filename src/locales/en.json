@@ -255,7 +255,10 @@
     "version": "Version {{version}}",
     "website": "Website",
     "source": "Source code",
-    "welcomeUndo": "Don't show it"
+    "welcomeUndo": "Don't show it",
+    "transfers": "Transfers",
+    "concurrency": "Transfers at once",
+    "concurrencyBody": "How many files upload or download at the same time. Lower it on a slow connection."
   },
   "dialogs": {
     "createBucket": {
@@ -283,33 +286,28 @@
       "errExists": "A folder or file with this name already exists here."
     },
     "upload": {
-      "title": "Upload files",
+      "title": "Upload",
       "body": "To {{location, bidi}}",
       "choose": "Choose files…",
-      "drop": "or drop files anywhere in the window",
+      "drop": "or drop files and folders anywhere in the window",
       "empty": "No files chosen yet.",
       "remove": "Remove {{name, bidi}} from the list",
       "exists": "Already exists",
       "replace": "Replace",
       "skip": "Skip",
-      "uploading": "Uploading…",
-      "uploaded": "Uploaded",
-      "skipped": "Skipped",
-      "failed": "Failed",
-      "start_one": "Upload {{count}} file",
-      "start_other": "Upload {{count}} files",
-      "retry_one": "Retry {{count}} file",
-      "retry_other": "Retry {{count}} files",
-      "busy": "Uploading — keep this window open.",
-      "summary_one": "Uploaded {{count}} file",
-      "summary_other": "Uploaded {{count}} files",
-      "someFailed_one": "{{count}} file couldn't be uploaded",
-      "someFailed_other": "{{count}} files couldn't be uploaded",
+      "start_one": "Upload {{count}} item",
+      "start_other": "Upload {{count}} items",
       "checking": "Checking the folder…",
       "unknown": "Couldn't check if it already exists",
       "duplicate": "Same name as another file in this list",
-      "folder": "Folders can't be uploaded yet",
-      "existsChoice": "What to do with the existing {{name, bidi}}"
+      "existsChoice": "What to do with the existing {{name, bidi}}",
+      "chooseFolder": "Choose folder…",
+      "skipHidden": "Skip hidden files (like .DS_Store)",
+      "reading": "Reading the folder…",
+      "folderSummary_one": "{{count, number}} file · {{size}}",
+      "folderSummary_other": "{{count, number}} files · {{size}}",
+      "folderExists_one": "{{count, number}} file already exists",
+      "folderExists_other": "{{count, number}} files already exist"
     },
     "shortcuts": {
       "title": "Keyboard shortcuts",
@@ -360,7 +358,11 @@
     "tls": "The server's security certificate isn't trusted.",
     "notSupported": "This provider doesn't support this action.",
     "migrateKeys": "Saved keys couldn't be moved to the system keychain. They stay where they were, and S3ubject tries again next time.",
-    "notFound": "The server answered “not found”. Check the endpoint address, or the item may be gone."
+    "notFound": "The server answered “not found”. Check the endpoint address, or the item may be gone.",
+    "serverBusy": "The server is busy or had a problem. Try again in a moment.",
+    "cancelled": "Stopped.",
+    "localFile": "S3ubject couldn't read or write a file on this computer.",
+    "unsafeName": "This name can't be saved on this computer safely."
   },
   "usage": {
     "title": "Storage usage",
@@ -420,5 +422,50 @@
       "unknown": "Your provider doesn't say how big your storage is.",
       "addPlan": "Add plan size"
     }
+  },
+  "transfers": {
+    "title": "Transfers",
+    "show": "Show transfers",
+    "hide": "Hide transfers",
+    "filter": "Show",
+    "filters": {
+      "all": "All",
+      "active": "In progress",
+      "done": "Done",
+      "failed": "Failed"
+    },
+    "clearFinished": "Clear finished",
+    "empty": "Nothing uploading or downloading.",
+    "emptyFilter": "Nothing here.",
+    "upload": "Upload",
+    "download": "Download",
+    "progressOf": "Progress of {{name, bidi}}",
+    "files": "{{done, number}} of {{count, number}} files",
+    "waiting": "Waiting…",
+    "progress": "{{done}} of {{total}}",
+    "speed": "{{size}}/s",
+    "left": "{{time}} left",
+    "done": "Done",
+    "cancelled": "Cancelled",
+    "failedFiles_one": "{{count, number}} file failed",
+    "failedFiles_other": "{{count, number}} files failed",
+    "failedBatches_one": "{{count, number}} transfer failed",
+    "failedBatches_other": "{{count, number}} transfers failed",
+    "cancel": "Cancel {{name, bidi}}",
+    "retry": "Retry {{name, bidi}}",
+    "dismiss": "Remove {{name, bidi}} from the list",
+    "uploaded_one": "Uploaded {{count, number}} file",
+    "uploaded_other": "Uploaded {{count, number}} files",
+    "downloaded_one": "Downloaded {{count, number}} file",
+    "downloaded_other": "Downloaded {{count, number}} files",
+    "someFailed_one": "{{count, number}} file couldn't be transferred",
+    "someFailed_other": "{{count, number}} files couldn't be transferred",
+    "startFailed": "Couldn't start the transfer",
+    "items_one": "{{count, number}} item",
+    "items_other": "{{count, number}} items",
+    "saveWhere": "Save to",
+    "downloadOne": "Download",
+    "downloadMany_one": "Download {{count, number}} item",
+    "downloadMany_other": "Download {{count, number}} items"
   }
 }
