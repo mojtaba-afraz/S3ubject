@@ -2,14 +2,15 @@
 #   docker compose up -d
 # Change the ports if 9000/9001 are taken:
 #   S3UBJECT_MINIO_PORT=9200 S3UBJECT_MINIO_CONSOLE_PORT=9201 docker compose up -d
-# Where quay.io is not reachable, use another copy of the image:
-#   S3UBJECT_MINIO_IMAGE=minio/minio docker compose up -d
+# MinIO no longer publishes free images, so this is SILO (pgsty/minio), a
+# maintained MinIO fork. Another image can be used instead:
+#   S3UBJECT_MINIO_IMAGE=some/minio docker compose up -d
 # The keys are local test values. Never put real keys here.
 name: s3ubject-dev
 
 services:
   minio:
-    image: ${S3UBJECT_MINIO_IMAGE:-quay.io/minio/minio}
+    image: ${S3UBJECT_MINIO_IMAGE:-pgsty/minio:RELEASE.2026-08-04T00-00-00Z}
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: minioadmin
@@ -17,8 +18,3 @@ services:
     ports:
       - "${S3UBJECT_MINIO_PORT:-9000}:9000"
       - "${S3UBJECT_MINIO_CONSOLE_PORT:-9001}:9001"
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 2s
-      timeout: 5s
-      retries: 15

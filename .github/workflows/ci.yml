@@ -56,7 +56,15 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       # The MinIO from docker-compose.yml, for the core's integration tests.
-      - run: docker compose up -d --wait
+      - name: Start MinIO
+        run: |
+          docker compose up -d
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:9000/minio/health/live && exit 0
+            sleep 1
+          done
+          docker compose logs
+          exit 1
       - run: cargo test --workspace
         env:
           S3UBJECT_TEST_ENDPOINT: http://localhost:9000
