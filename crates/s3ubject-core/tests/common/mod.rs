@@ -10,6 +10,7 @@
 
 #![allow(dead_code)]
 
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use s3ubject_core::{Keys, Settings};
@@ -54,13 +55,17 @@ macro_rules! server_or_skip {
 }
 
 pub fn unique_bucket() -> String {
+    // The clock alone is not enough: on macOS it moves in microseconds, so
+    // tests starting together could get the same name.
+    static NEXT: AtomicU32 = AtomicU32::new(0);
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_nanos();
     format!(
-        "s3ubject-test-{}-{}",
+        "s3ubject-test-{}-{}-{}",
         std::process::id(),
-        nanos % 1_000_000_000
+        nanos % 1_000_000_000,
+        NEXT.fetch_add(1, Ordering::Relaxed)
     )
 }
