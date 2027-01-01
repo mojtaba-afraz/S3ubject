@@ -90,7 +90,15 @@ fn temp_dir(name: &str) -> PathBuf {
 }
 
 async fn wait_done(engine: &TransferEngine, batch: BatchId) -> Vec<TransferInfo> {
-    let until = Instant::now() + Duration::from_secs(120);
+    wait_done_within(engine, batch, Duration::from_secs(120)).await
+}
+
+async fn wait_done_within(
+    engine: &TransferEngine,
+    batch: BatchId,
+    timeout: Duration,
+) -> Vec<TransferInfo> {
+    let until = Instant::now() + timeout;
     loop {
         let snap = engine.snapshot();
         let files = snap
@@ -746,4 +754,141 @@ async fn folders_keep_their_structure_both_ways() {
 
     std::fs::remove_dir_all(&dir).ok();
     empty_bucket(&direct, &bucket).await;
+}
+
+// ---------------------------------------------------------- over 5 GiB
+
+/// The same bytes as `data`, made a piece at a time, so files of many
+/// gigabytes can be written and checked without holding them in memory.
+struct Pattern(u64);
+
+impl Pattern {
+    fn new(seed: u64) -> Self {
+        Pattern(
+            seed.wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407),
+        )
+    }
+    fn fill(&mut self, buf: &mut [u8]) {
+        for b in buf {
+            self.0 = self
+                .0
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            *b = (self.0 >> 33) as u8;
+        }
+    }
+}
+
+/// A file over S3's 5 GiB limit for a single PUT, up and down with the
+/// engine's real settings. Needs about twice the file size free on disk
+/// (the server's copy and the download; the original is removed once it
+/// is up), so it only runs when asked:
+///
+/// `S3UBJECT_TEST_ENDPOINT=http://localhost:9000 cargo test -p s3ubject-core --test transfers -- --ignored over_5`
+///
+/// `S3UBJECT_HUGE_BYTES` changes the size (default 5.25 GiB).
+#[tokio::test]
+#[ignore = "writes gigabytes; run with --ignored"]
+async fn a_file_over_5_gib_goes_up_and_comes_back_whole() {
+    use std::io::{BufReader, BufWriter, Read, Write};
+
+    let (direct, conn, bucket) = setup_or_skip!(None);
+    let size: u64 = std::env::var("S3UBJECT_HUGE_BYTES")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(5 * 1024 * MIB + 256 * MIB);
+    let config = EngineConfig::default();
+    let dir = temp_dir("huge");
+    let local = dir.join("huge.bin");
+    let mut buf = vec![0u8; 8 * MIB as usize];
+
+    let mut pattern = Pattern::new(5);
+    let mut out = BufWriter::new(std::fs::File::create(&local).unwrap());
+    let mut left = size;
+    while left > 0 {
+        let n = left.min(buf.len() as u64) as usize;
+        pattern.fill(&mut buf[..n]);
+        out.write_all(&buf[..n]).unwrap();
+        left -= n as u64;
+    }
+    out.into_inner().unwrap().sync_all().unwrap();
+
+    let (engine, recorder) = engine(config.clone());
+    let started = Instant::now();
+    let item = TransferItem::Upload {
+        path: local.clone(),
+        key: "huge.bin".into(),
+        size,
+    };
+    let batch = engine.enqueue(conn.clone(), meta(Direction::Upload, &bucket), vec![item]);
+    let done = wait_done_within(&engine, batch.batch.id, Duration::from_secs(1800)).await;
+    assert_eq!(done[0].state, TransferState::Done, "{:?}", done[0].error);
+    assert_eq!(done[0].bytes_done, size);
+    eprintln!("up: {:.1?}", started.elapsed());
+    std::fs::remove_file(&local).unwrap();
+
+    let part = size.div_ceil(10_000).div_ceil(MIB) * MIB;
+    let parts = size.div_ceil(part.max(config.min_part_size));
+    let head = direct
+        .client()
+        .head_object()
+        .bucket(&bucket)
+        .key("huge.bin")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(head.content_length(), Some(size as i64));
+    assert!(
+        head.e_tag().unwrap().ends_with(&format!("-{parts}\"")),
+        "expected {parts} parts: {:?}",
+        head.e_tag()
+    );
+    let mut last = 0;
+    for p in recorder.progress.lock().unwrap().iter() {
+        assert!(p.bytes_done >= last && p.bytes_done <= size);
+        last = p.bytes_done;
+    }
+
+    let dest = dir.join("back.bin");
+    let started = Instant::now();
+    let item = TransferItem::Download {
+        key: "huge.bin".into(),
+        dest: dest.clone(),
+        size,
+    };
+    let batch = engine.enqueue(conn.clone(), meta(Direction::Download, &bucket), vec![item]);
+    let done = wait_done_within(&engine, batch.batch.id, Duration::from_secs(1800)).await;
+    assert_eq!(done[0].state, TransferState::Done, "{:?}", done[0].error);
+    eprintln!("down: {:.1?}", started.elapsed());
+    assert_no_temp_files(&dir);
+
+    // Compare with the pattern again, a piece at a time.
+    assert_eq!(std::fs::metadata(&dest).unwrap().len(), size);
+    let mut pattern = Pattern::new(5);
+    let mut expected = vec![0u8; buf.len()];
+    let mut file = BufReader::new(std::fs::File::open(&dest).unwrap());
+    let mut offset = 0u64;
+    while offset < size {
+        let n = (size - offset).min(buf.len() as u64) as usize;
+        file.read_exact(&mut buf[..n]).unwrap();
+        pattern.fill(&mut expected[..n]);
+        assert!(
+            buf[..n] == expected[..n],
+            "bytes differ near offset {offset}"
+        );
+        offset += n as u64;
+    }
+
+    std::fs::remove_dir_all(&dir).ok();
+    empty_bucket(&direct, &bucket).await;
+}
+
+#[test]
+fn the_pattern_matches_data() {
+    let mut p = Pattern::new(9);
+    let mut a = vec![0u8; 1000];
+    p.fill(&mut a[..300]);
+    p.fill(&mut a[300..]);
+    assert_eq!(a, data(1000, 9));
 }
