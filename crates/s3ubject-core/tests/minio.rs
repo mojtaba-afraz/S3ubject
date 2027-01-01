@@ -1,54 +1,14 @@
-//! Runs every operation against a real S3 server. Skipped unless
-//! S3UBJECT_TEST_ENDPOINT is set, e.g. with the MinIO from docker-compose.yml:
-//!
-//!   docker compose up -d
-//!   S3UBJECT_TEST_ENDPOINT=http://localhost:9000 cargo test -p s3ubject-core --test minio
-//!
-//! The keys default to MinIO's local test values (minioadmin). Each run
-//! works in a bucket of its own and deletes it at the end.
+//! Runs every operation against a real S3 server (see `common` for how to
+//! start one). Each run works in a bucket of its own and deletes it at the
+//! end.
 
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use s3ubject_core::{Connection, ErrorKind, Keys, Settings};
 
-fn env(name: &str, default: &str) -> String {
-    std::env::var(name).unwrap_or_else(|_| default.to_owned())
-}
-
-/// The test server, or `None` (test skipped) when none is set.
-fn server() -> Option<(Settings, Keys)> {
-    let endpoint = std::env::var("S3UBJECT_TEST_ENDPOINT").ok()?;
-    let settings = Settings::new(&env("S3UBJECT_TEST_REGION", "us-east-1"), Some(&endpoint));
-    let keys = Keys::new(
-        &env("S3UBJECT_TEST_ACCESS_KEY", "minioadmin"),
-        &env("S3UBJECT_TEST_SECRET_KEY", "minioadmin"),
-    );
-    Some((settings, keys))
-}
-
-macro_rules! server_or_skip {
-    () => {
-        match server() {
-            Some(s) => s,
-            None => {
-                eprintln!("skipped: S3UBJECT_TEST_ENDPOINT is not set");
-                return;
-            }
-        }
-    };
-}
-
-fn unique_bucket() -> String {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    format!(
-        "s3ubject-test-{}-{}",
-        std::process::id(),
-        nanos % 1_000_000_000
-    )
-}
+#[macro_use]
+mod common;
+use common::unique_bucket;
 
 #[tokio::test]
 async fn every_operation() {

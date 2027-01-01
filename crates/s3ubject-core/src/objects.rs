@@ -139,10 +139,52 @@ impl Connection {
         })
     }
 
-    /// Uploads a local file in one request.
+    /// Every object under `prefix`, all folders included, page by page.
+    pub async fn list_all(&self, bucket: &str, prefix: &str) -> Result<Vec<ObjectInfo>> {
+        let mut objects = Vec::new();
+        let mut token = None;
+        loop {
+            let response = self
+                .client
+                .list_objects_v2()
+                .bucket(bucket)
+                .prefix(prefix)
+                .set_continuation_token(token.take())
+                .send()
+                .await?;
+            objects.extend(response.contents().iter().map(|o| ObjectInfo {
+                key: o.key().unwrap_or_default().to_string(),
+                size: o.size().unwrap_or(0).max(0) as u64,
+                last_modified: o.last_modified().map(|d| d.to_string()),
+                e_tag: o.e_tag().map(|s| s.to_string()),
+                storage_class: o.storage_class().map(|s| s.as_str().to_string()),
+            }));
+            token = response.next_continuation_token().map(|s| s.to_string());
+            if token.is_none() {
+                return Ok(objects);
+            }
+        }
+    }
+
+    /// Uploads a local file in one request, read from disk as it is sent.
+    /// For progress, cancelling, retries and large files, use the
+    /// [`TransferEngine`](crate::TransferEngine).
     pub async fn upload_file(&self, bucket: &str, key: &str, path: &Path) -> Result<()> {
-        let body = tokio::fs::read(path).await.map_err(Error::other)?;
-        self.upload_bytes(bucket, key, body).await
+        let body = ByteStream::from_path(path).await.map_err(|e| {
+            Error::new(
+                crate::ErrorKind::LocalFile,
+                format!("{}: {e}", path.display()),
+            )
+        })?;
+        self.client
+            .put_object()
+            .bucket(bucket)
+            .key(key)
+            .content_type(crate::transfer::content_type(key))
+            .body(body)
+            .send()
+            .await?;
+        Ok(())
     }
 
     pub async fn upload_bytes(&self, bucket: &str, key: &str, body: Vec<u8>) -> Result<()> {

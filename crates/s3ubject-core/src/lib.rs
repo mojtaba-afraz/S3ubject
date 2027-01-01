@@ -9,12 +9,18 @@
 mod capacity;
 mod error;
 mod objects;
+mod transfer;
 
 pub use capacity::ServerCapacity;
 pub use error::{Error, ErrorKind, Result};
 pub use objects::{
     BucketInfo, LargeObject, ListObjectsResult, ObjectInfo, TextPreview, UsageEntry, UsagePart,
     MAX_PREVIEW_BYTES,
+};
+pub use transfer::{
+    is_hidden, safe_join, unique_path, BatchId, BatchInfo, BatchMeta, BatchSnapshot, Direction,
+    EngineConfig, FolderSummary, ProgressInfo, TransferEngine, TransferId, TransferInfo,
+    TransferItem, TransferListener, TransferState, MAX_CONCURRENCY,
 };
 
 use aws_config::BehaviorVersion;

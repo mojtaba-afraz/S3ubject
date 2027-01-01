@@ -28,6 +28,16 @@ pub enum ErrorKind {
     Tls,
     /// The server does not offer this operation.
     NotSupported,
+    /// The server is overloaded or failed for a moment (5xx, SlowDown):
+    /// trying again later may work.
+    ServerBusy,
+    /// The user stopped it.
+    Cancelled,
+    /// A local file or folder could not be read or written.
+    LocalFile,
+    /// An object name that cannot be saved safely on this computer, such
+    /// as one with `..` in it.
+    UnsafeName,
     /// No keys are saved for the connection.
     NoKeys,
     /// The system keychain could not be reached.
@@ -55,6 +65,20 @@ impl Error {
             kind,
             message: message.into(),
         }
+    }
+
+    pub fn cancelled() -> Self {
+        Error::new(ErrorKind::Cancelled, "Cancelled")
+    }
+
+    /// A local file or folder problem, with the path in the message.
+    pub fn local(path: &std::path::Path, err: std::io::Error) -> Self {
+        Error::new(ErrorKind::LocalFile, format!("{}: {err}", path.display()))
+    }
+
+    /// Worth another try: the network or the server failed for a moment.
+    pub fn is_transient(&self) -> bool {
+        matches!(self.kind, ErrorKind::Unreachable | ErrorKind::ServerBusy)
     }
 
     pub fn other(err: impl std::error::Error) -> Self {
@@ -117,10 +141,14 @@ pub(crate) fn from_response(code: Option<&str>, status: Option<u16>) -> ErrorKin
         Some("InvalidBucketName") => ErrorKind::InvalidBucketName,
         Some("BucketNotEmpty") => ErrorKind::BucketNotEmpty,
         Some("NotImplemented" | "MethodNotAllowed") => ErrorKind::NotSupported,
+        Some("SlowDown" | "RequestTimeout" | "InternalError" | "ServiceUnavailable") => {
+            ErrorKind::ServerBusy
+        }
         _ => match status {
             Some(401 | 403) => ErrorKind::AccessDenied,
             Some(404) => ErrorKind::NotFound,
             Some(405 | 501) => ErrorKind::NotSupported,
+            Some(429 | 500..=599) => ErrorKind::ServerBusy,
             _ => ErrorKind::Other,
         },
     }
@@ -163,7 +191,21 @@ mod tests {
         assert_eq!(from_response(None, Some(403)), ErrorKind::AccessDenied);
         assert_eq!(from_response(None, Some(404)), ErrorKind::NotFound);
         assert_eq!(from_response(None, Some(501)), ErrorKind::NotSupported);
-        assert_eq!(from_response(Some("SlowDown"), Some(503)), ErrorKind::Other);
+        assert_eq!(from_response(None, Some(503)), ErrorKind::ServerBusy);
+        assert_eq!(from_response(None, Some(429)), ErrorKind::ServerBusy);
+        assert_eq!(from_response(None, Some(400)), ErrorKind::Other);
+    }
+
+    #[test]
+    fn busy_servers_are_worth_a_retry() {
+        assert_eq!(
+            from_response(Some("SlowDown"), Some(503)),
+            ErrorKind::ServerBusy
+        );
+        assert!(Error::new(ErrorKind::ServerBusy, "").is_transient());
+        assert!(Error::new(ErrorKind::Unreachable, "").is_transient());
+        assert!(!Error::new(ErrorKind::AccessDenied, "").is_transient());
+        assert!(!Error::cancelled().is_transient());
     }
 
     #[test]
